@@ -1,0 +1,23 @@
+﻿---
+title: "MCP 工具"
+---
+
+## literature-mcp
+
+自建 MCP Server，位于 `literature_mcp/`。
+
+### 工具列表
+
+| 工具 | 说明 |
+|------|------|
+| `resolve_citekey` | citekey → 元数据 + PDF 路径 |
+| `read_literature` | citekey → 读取 PDF 正文（支持分页） |
+| `search_bib` | 在项目 bib 内按标题/作者/关键词搜索 |
+| `list_project_references` | 列出 bib 中全部 citekey |
+| `extract_to_cache` | 提取 PDF 全文到 cache 目录 |
+| `get_cached_content` | 读取已缓存的全文 |
+
+### 可选扩展
+
+- [Zoteus 全库语义搜索](docs/mcp-setup/zoteus.qmd)
+- R 包 `littr`（`R/littr/`）

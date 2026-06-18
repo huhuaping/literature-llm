@@ -1,0 +1,13 @@
+Package: littr
+Title: Literature Tools for Quarto and Zotero Workflows
+Version: 0.1.0
+Authors@R: person("Kevin", "Hu", email = "hu@example.com", role = c("aut", "cre"))
+Description: Resolve Better BibTeX citekeys to PDF paths and metadata for Quarto projects.
+License: MIT + file LICENSE
+Encoding: UTF-8
+Roxygen: list(markdown = TRUE)
+Imports:
+    jsonlite
+Suggests:
+    testthat (>= 3.0.0)
+Config/testthat/edition: 3

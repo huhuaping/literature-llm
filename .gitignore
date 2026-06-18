@@ -3,7 +3,27 @@
 .RData
 .Ruserdata
 .quarto/**
-
 _site/**
 _site_sync/**
 /.quarto/
+_freeze/**
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.uv-cache/
+venv/
+dist/
+*.egg-info/
+
+# Literature cache (PDF text extracts)
+literature/cache/**
+!literature/cache/.gitkeep
+templates/**/literature/cache/**
+!templates/**/literature/cache/.gitkeep
+
+# Optional: auto-exported bib from Zotero (uncomment if bib is local-only)
+# bib/*.bib
+
+**/*.quarto_ipynb

@@ -1,0 +1,75 @@
+---
+title: "MCP 配置"
+date: "2026-06-18"
+description: "在 Cursor 中配置 Literature MCP Server"
+---
+
+## 前置条件
+
+- 已安装 [uv](https://docs.astral.sh/uv/)
+- 本仓库已 `uv sync`
+- Zotero Better BibTeX 已导出项目 `.bib`，且 `file` 字段含本地 PDF 路径
+
+## `~/.cursor/mcp.json` 示例
+
+```json
+{
+  "mcpServers": {
+    "literature": {
+      "command": "uv",
+      "args": [
+        "--directory",
+        "D:/github-follow/literature-llm",
+        "run",
+        "python",
+        "-m",
+        "literature_mcp"
+      ],
+      "env": {
+        "LITERATURE_BIB_PATH": "D:/github-follow/causality-guide/causality-analysis.bib",
+        "LITERATURE_CACHE_DIR": "D:/github-follow/causality-guide/literature/cache",
+        "ZOTERO_PDF_BASE": ""
+      }
+    }
+  }
+}
+```
+
+### 环境变量说明
+
+| 变量 | 必填 | 说明 |
+|------|------|------|
+| `LITERATURE_BIB_PATH` | 是* | Better BibTeX 导出的 `.bib` 绝对路径 |
+| `LITERATURE_CACHE_DIR` | 否 | PDF 缓存目录；未设置时推断为 bib 同级的 `literature/cache/` |
+| `LITERATURE_PROJECT_ROOT` | 否 | Quarto 项目根目录；用于自动发现 bib 文件 |
+| `ZOTERO_PDF_BASE` | 否 | 可选 PDF 路径前缀，用于路径重映射 |
+
+\* 若设置了 `LITERATURE_PROJECT_ROOT` 或 MCP 工作目录在项目内，可省略 `LITERATURE_BIB_PATH`，将自动搜索 `bib/*.bib` 或项目根目录下的 `.bib` 文件。
+
+## 可用工具
+
+| 工具 | 说明 |
+|------|------|
+| `resolve_citekey` | citekey → 元数据 + PDF 路径 |
+| `read_literature` | citekey → 读取 PDF 正文（支持 `pages` 分页） |
+| `search_bib` | 在 bib 内按标题/作者/关键词搜索 |
+| `list_project_references` | 列出全部 citekey |
+| `extract_to_cache` | 提取 PDF 全文到缓存 |
+| `get_cached_content` | 读取已缓存全文 |
+
+## CLI 独立测试
+
+不启动 MCP 也可直接测试 bib 解析：
+
+```bash
+cd D:/github-follow/literature-llm
+uv run python bib_resolver.py resolve angrist2015 --bib D:/github-follow/causality-guide/causality-analysis.bib
+```
+
+## 学术项目中的配置
+
+复制 `templates/quarto-academic-project/` 到目标项目后，将 `AGENTS.template.md` 重命名为 `AGENTS.md`，并填写项目专属的 bib 与 cache 路径。
+
+## 可选：Zoteus 全库检索
+
+见 [Zoteus 可选接入](zoteus.qmd)。

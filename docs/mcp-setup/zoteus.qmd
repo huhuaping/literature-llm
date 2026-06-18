@@ -1,0 +1,51 @@
+---
+title: "Zoteus 可选接入"
+date: "2026-06-18"
+description: "Phase 2：全库语义搜索与 Zotero 笔记回写"
+---
+
+## 角色定位
+
+**literature-mcp** 以 Quarto 项目 bib 为锚点（`@citekey` → PDF）。
+
+**[Zoteus](https://github.com/oscardvs/zoteus)** 作为补充：全 Zotero 库搜索、按 DOI 导入、读 Zotero 原生 annotations、写 Zotero 短评。
+
+## 安装（可选）
+
+```bash
+npx add-mcp @oscardvs/zoteus
+```
+
+或手动加入 `~/.cursor/mcp.json`：
+
+```json
+"zoteus": {
+  "command": "npx",
+  "args": ["-y", "@oscardvs/zoteus"]
+}
+```
+
+## 前置条件
+
+- Zotero 7/8 桌面版**正在运行**
+- 本地 API 已启用（首启 Zoteus 时会提示）
+
+## 与 literature-mcp 的分工
+
+| 任务 | 使用 |
+|------|------|
+| 读当前项目 `@citekey` 对应 PDF | **literature-mcp** |
+| 在项目 bib 内搜索 | **literature-mcp** `search_bib` |
+| 全库「找 synthetic control 相关论文」 | **Zoteus** |
+| 读 Zotero 高亮/notes | **Zoteus** |
+| 写 1–3 句短评回 Zotero | **Zoteus**（Phase 2 双写） |
+| 写结构化分析进 Quarto | **Cursor Agent** → `literature/notes/` |
+
+## 双写笔记约定
+
+- **Zotero**：原始高亮、一句话短评、阅读状态标签
+- **Quarto `literature/notes/{citekey}.qmd`**：Agent 结构化分析、可引用段落
+
+Agent 任务示例：
+
+> 用 Zoteus 读取 `@liu2022b` 在 Zotero 中的高亮，结合 literature-mcp 读 PDF 方法部分，更新 `literature/notes/liu2022b.qmd`，并在 Zotero 写一句阅读进度短评。

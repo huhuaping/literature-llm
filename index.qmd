@@ -1,14 +1,40 @@
+﻿---
+title: "Literature LLM 工作流"
+description: "Cursor IDE + Zotero + Quarto 文献知识管理与应用"
 ---
-title: "模板说明"
----
 
-这是一个Quarto website模板仓库，主要为了方便自己创建新仓库使用。
+## 概述
 
-我的个人站点 <https://www.huhuaping.com>。
+本仓库是 **Cursor Agent + Zotero（本地 PDF）+ Quarto project** 文献工作流的工具与文档中心，承担三重角色：
 
+1. **Quarto 文档站** — 工作流说明、MCP 配置、Zotero 插件评估
+2. **MCP 工具库** — `src/literature_mcp/` 提供 citekey → PDF 解析与读取
+3. **项目模板源** — `templates/quarto-academic-project/` 可复制到学术写作项目
 
-主要使用方法：
+## 核心链路
 
-- `github`网站新建一个目标仓库，基于本模板`template-quarto`。
+```
+Zotero → Better BibTeX (keep updated) → bib/*.bib
+       → @citekey 引用 (Quarto) + file 字段 (PDF 路径)
+       → literature-mcp → Cursor Agent 读 PDF / 写笔记
+```
 
-- `gitbash`克隆目标仓库到本地。
+## 快速开始
+
+### 1. 在 Quarto 项目中接入
+
+从 `templates/quarto-academic-project/` 复制 `bib/`、`literature/`、`AGENTS.md` 和 `.cursor/rules/` 到你的写作项目。
+
+在 Zotero 中将项目 Collection 导出为 `bib/my-zotero.bib`（Better BibTeX，Keep updated）。
+
+### 2. 配置 Cursor MCP
+
+在 `~/.cursor/mcp.json` 中注册 `literature-mcp`，设置 `LITERATURE_BIB_PATH` 指向当前项目的 bib 文件。详见 MCP 配置文档。
+
+### 3. 使用 Agent
+
+在 Cursor 中对 Agent 说：
+
+> 阅读 `@angrist2015` 的前 10 页并摘要，更新 `literature/notes/angrist2015.qmd`。
+
+Agent 将通过 MCP 自动解析 citekey、定位本地 PDF、提取正文。

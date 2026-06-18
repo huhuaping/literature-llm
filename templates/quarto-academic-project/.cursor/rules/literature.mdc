@@ -1,0 +1,30 @@
+---
+description: Literature workflow — use MCP for citekeys, protect bib exports, write notes to literature/notes/
+globs:
+  - "**/*.qmd"
+  - "literature/**"
+  - "bib/**"
+alwaysApply: true
+---
+
+# Literature Workflow Rules
+
+## Citekey & PDF access
+
+- When the user mentions `@citekey`, a paper title, or asks to read/summarize literature, use the **Literature MCP** tools:
+  - `resolve_citekey` — metadata and PDF path
+  - `read_literature` — PDF text (pass `pages` for partial reads)
+  - `search_bib` — find entries by query
+  - `list_project_references` — list available citekeys
+  - `extract_to_cache` / `get_cached_content` — for long documents
+
+## Bib file protection
+
+- **Never manually edit** files in `bib/`. They are Zotero Better BibTeX auto-exports.
+- If bibliography entries are wrong, tell the user to fix them in Zotero and re-export.
+
+## Notes output
+
+- Write structured analysis to `literature/notes/{citekey}.qmd`.
+- Use Quarto front matter (`title`, `date`, `description`).
+- Keep Zotero for raw highlights; Quarto notes are for agent-generated drafts.

@@ -1,0 +1,36 @@
+---
+title: "Zotero 插件评估"
+date: "2026-06-18"
+description: "针对 Cursor + Quarto 工作流的 Zotero 插件选型"
+---
+
+## 必备
+
+| 插件 | 作用 |
+|------|------|
+| **Better BibTeX** | 稳定 citekey、`keep updated` 自动导出、`file` 字段 |
+| **ZotFile** | PDF 重命名与链接附件目录管理 |
+| **Zotero Connector** | 浏览器抓文献 |
+
+## 推荐补充
+
+| 插件 | 作用 |
+|------|------|
+| **ZotMoov** | 多机 Windows 链接附件路径迁移 |
+| **Zotero Better Notes** | Zotero 侧富文本笔记与高亮摘要 |
+| **Zotero PDF Translate** | 外文 PDF 人工阅读辅助 |
+
+## 不适用本工作流
+
+| 插件/方案 | 原因 |
+|-----------|------|
+| Obsidian Zotero Integration | 面向 Obsidian，非 Quarto/Cursor |
+| Mdnotes | 已停更 |
+| PapersGPT / Beaver / Aria | AI 困在 Zotero UI，无法写入 Quarto 项目 |
+| Notero | 面向 Notion |
+
+## 结论
+
+**BBT `file` 字段 + literature-mcp** 是 Quarto 项目内 `@citekey → PDF` 的正解。Zotero 原生 AI 插件不能替代 Cursor Agent + MCP 写入 `literature/notes/` 的能力。
+
+全库语义检索与 Zotero 笔记回写见 [Zoteus 可选接入](../mcp-setup/zoteus.qmd)。

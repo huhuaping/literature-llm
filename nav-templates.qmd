@@ -1,0 +1,14 @@
+﻿---
+title: "项目模板"
+---
+
+## quarto-academic-project
+
+最小学术写作项目 scaffold，位于 `templates/quarto-academic-project/`。
+
+### 使用方法
+
+1. 复制模板目录和文件到你的 Quarto 项目根目录
+2. 将 `AGENTS.template.md` 重命名为 `AGENTS.md`，填写 bib 路径
+3. 在 Zotero 导出 Collection 到 `bib/my-zotero.bib`
+4. 在 `_quarto.yml` 添加 `bibliography: bib/my-zotero.bib`

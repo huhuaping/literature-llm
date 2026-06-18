@@ -1,0 +1,14 @@
+---
+title: "模板说明"
+---
+
+这是一个Quarto website模板仓库，主要为了方便自己创建新仓库使用。
+
+我的个人站点 <https://www.huhuaping.com>。
+
+
+主要使用方法：
+
+- `github`网站新建一个目标仓库，基于本模板`template-quarto`。
+
+- `gitbash`克隆目标仓库到本地。

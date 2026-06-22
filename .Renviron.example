@@ -1,0 +1,10 @@
+# One-time Mathpix setup for literature-llm (copy to .Renviron in THIS repo only).
+# Run: uv run python -m literature_mcp.mpx_auth sync
+# Token is written to ~/.mpx/config and shared by ALL Quarto projects.
+# .Renviron is gitignored — never commit real passwords.
+
+MATHPIX_SNIP_EMAIL=your@email.com
+MATHPIX_SNIP_PASSWORD=your_password
+
+# Optional: Mathpix OCR API key instead of Snip login
+# MATHPIX_OCR_API_KEY=your_api_key

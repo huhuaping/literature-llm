@@ -8,6 +8,9 @@ _site_sync/**
 /.quarto/
 _freeze/**
 
+# Local secrets (Mathpix Snip credentials)
+.Renviron
+
 # Python
 __pycache__/
 *.py[cod]

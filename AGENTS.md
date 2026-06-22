@@ -23,6 +23,9 @@ literature-llm/
 │   ├── server.py
 │   ├── project_config.py
 │   ├── pdf_reader.py
+│   ├── mpx_extractor.py
+│   ├── mpx_auth.py
+│   ├── pdf_extract.py
 │   ├── __init__.py
 │   └── __main__.py
 ├── docs/
@@ -65,7 +68,9 @@ literature-llm/
 | `read_literature` | citekey → PDF text (optional page list) |
 | `search_bib` | Search across all project bibs by title/author/keywords |
 | `list_project_references` | List all citekeys with source bib; reports `ambiguous_count` |
-| `extract_to_cache` | Extract full PDF to cache JSON |
+| `extract_to_cache` | PDF→MMD (OCR) + MMD→flat `.tex` (local); PyPDF2 fallback |
+| `convert_cached_to_tex` | Cached `.mmd` → flat `.tex` only (no extra OCR) |
+| `check_mpx_auth` | Verify global Mathpix credentials in `~/.mpx/config` |
 | `get_cached_content` | Read cached extraction (optional `source_bib` for disambiguation) |
 
 All tools accept optional `bib_path` to target a single bib file.
@@ -79,8 +84,22 @@ All tools accept optional `bib_path` to target a single bib file.
 | `LITERATURE_BIB_PATH` | No | Lock to a single `.bib` (backward compatible) |
 | `LITERATURE_BIB_PATHS` | No | Explicit list of bibs (comma/semicolon-separated) |
 | `ZOTERO_PDF_BASE` | No | Optional path prefix for linked-attachment PDF remapping |
+| `LITERATURE_PDF_BACKEND` | No | `auto` / `mpx` / `pypdf2` (default `auto`) |
+| `LITERATURE_MPX_COMMAND` | No | Path to `mpx` CLI (default `mpx`) |
+| `LITERATURE_MPX_TIMEOUT` | No | mpx subprocess timeout seconds (default `600`) |
 
 When `LITERATURE_PROJECT_ROOT` is set and `LITERATURE_BIB_PATH` is omitted, MCP searches all `bib/*.bib` files. Tool responses include `source_bib` when multiple bibs are active. Duplicate citekeys return `ambiguous: true`.
+
+### PDF full-text extraction
+
+- **Primary**: Mathpix `mpx convert pdf→mmd` (consumes Snip OCR quota)
+- **TeX**: `mpx convert mmd→tex` locally, unzip to flat `.tex` (no OCR quota)
+- **Fallback**: PyPDF2 page text (`literature_mcp/pdf_reader.py`)
+- **Auth**: one-time `mpx login` or `mpx_auth sync` → `~/.mpx/config` (shared across projects); `check_mpx_auth`
+- **Workflow**: `extract_to_cache` → `get_cached_content`; partial pages → `read_literature(pages=[...])` (PyPDF2)
+- **Cache**: `{project}/literature/cache/` — `{citekey}-literature.{json,mmd,tex}`
+- **Test bib**: `bib/literature-test.bib` (`card1993`, `mogstad2021a`)
+- **Docs**: `docs/mcp-setup/pdf-extraction.qmd`
 
 ## Common Commands
 
@@ -97,8 +116,14 @@ uv run python bib_resolver.py resolve angrist2015 --bib D:/path/to/project.bib
 # CLI: list citekeys
 uv run python bib_resolver.py list --bib D:/path/to/project.bib
 
-# Run tests (includes multi-bib)
-uv run python -m unittest tests.test_bib_resolver tests.test_multi_bib -v
+# Run tests (bib + multi-bib + mpx)
+uv run python -m unittest tests.test_bib_resolver tests.test_multi_bib tests.test_mpx_auth tests.test_mpx_extractor tests.test_pdf_extract -v
+
+# Sync Mathpix token from .Renviron (one-time)
+uv run python -m literature_mcp.mpx_auth sync
+
+# Check global Mathpix auth
+uv run python -m literature_mcp.mpx_auth status
 
 # Quarto preview
 quarto preview

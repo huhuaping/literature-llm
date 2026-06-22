@@ -1,0 +1,149 @@
+---
+title: "PDF 全文提取"
+date: "2026-06-22"
+description: "Literature MCP 的 PDF 解析技术栈（Mathpix mpx-cli 优先 + PyPDF2 兜底）"
+---
+
+## 概述
+
+Literature MCP 的 PDF 能力分为四层：
+
+| 层级 | 职责 | 实现 |
+|------|------|------|
+| **citekey → PDF** | BBT `file` 字段 → 本地路径 | `bib_resolver.py` |
+| **PDF → MMD** | Mathpix OCR → `.mmd`（**消耗 Snip 配额**） | `mpx_extractor.py` + `@mathpix/mpx-cli` |
+| **MMD → TeX** | 本地 export → 解压 `.tex.zip` → 扁平 `.tex`（**不消耗配额**） | 同上 |
+| **PDF → 按页文本（兜底）** | PyPDF2 `extract_text()` | `pdf_reader.py` |
+| **缓存与 MCP** | JSON 索引 + sidecar 文件 | `server.py` |
+
+## 工作流
+
+```mermaid
+flowchart TB
+    PDF["PDF"]
+    PDF -->|"mpx convert pdf mmd（OCR 配额）"| MMD[".mmd"]
+    MMD -->|"mpx convert mmd tex（本地）"| ZIP[".tex.zip"]
+    ZIP -->|"解压、扁平化"| TEX[".tex"]
+    PDF -->|"PyPDF2 兜底"| Pages["content 按页 dict"]
+```
+
+| 工具 | 行为 |
+|------|------|
+| `check_mpx_auth` | 检测全局 `~/.mpx/config` 是否已配置（**一次配置，所有项目共用**） |
+| `extract_to_cache` | PDF→MMD（mpx OCR）→ MMD→TEX（本地 export + 解压）；mpx 失败则 PyPDF2 |
+| `convert_cached_to_tex` | 仅对已有 `.mmd` 做 MMD→TEX（补跑 tex，不重复 OCR） |
+| `read_literature(pages=...)` | 始终 PyPDF2 |
+| `read_literature` 无 pages | 有效缓存 → 读 `.mmd`；否则现场提取 |
+| `get_cached_content` | 读 JSON + 加载 `content_mmd` / `content_tex` |
+
+**配额说明**：仅 **PDF→MMD** 消耗 Mathpix Snip OCR 配额；**MMD→TEX** 为本地转换，可重复执行。缓存目录只保留 `.mmd` 与解压后的 `.tex`（不生成 html/docx）。
+
+**不推荐**：`mpx convert pdf tex`（实测常产出无效 `{}` zip）；请始终走 MMD 中转。
+
+## Mathpix 认证（全局一次）
+
+mpx-cli 凭证写入 **`~/.mpx/config`**，所有 Quarto 项目共用，**无需在每个项目重复配置**。
+
+### 前置条件
+
+```bash
+npm install -g @mathpix/mpx-cli
+```
+
+### 方式 A：`mpx login`（最简单）
+
+```bash
+mpx login
+```
+
+### 方式 B：literature-llm 仓库 `.Renviron` 同步（与 R 共用）
+
+1. 在 **literature-llm 仓库根**复制 [`.Renviron.example`](../../.Renviron.example) → `.Renviron`（已 gitignore）
+2. 填写 `MATHPIX_SNIP_EMAIL`、`MATHPIX_SNIP_PASSWORD`
+3. 一次性同步 token：
+
+```r
+source("R/mpx_auth.R")
+mpx_sync_token()
+```
+
+或：
+
+```bash
+uv run python -m literature_mcp.mpx_auth sync
+```
+
+Token 写入 `~/.mpx/config`；MCP 优先读取该文件，项目 `.Renviron` 仅用于首次 sync。
+
+### 方式 C：OCR API Key
+
+在 `~/.mpx/config` 或环境变量中设置 `MATHPIX_OCR_API_KEY`（见 [Mathpix 文档](https://mathpix.com/docs/snip/mpx-cli)）。
+
+### 检测认证状态
+
+```bash
+uv run python -m literature_mcp.mpx_auth status
+```
+
+或在 Cursor 中调用 MCP 工具 `check_mpx_auth`。
+
+## 环境变量
+
+| 变量 | 默认 | 说明 |
+|------|------|------|
+| `LITERATURE_PROJECT_ROOT` | — | 项目根；发现 `bib/*.bib` |
+| `LITERATURE_CACHE_DIR` | `{project}/literature/cache` | 缓存目录 |
+| `LITERATURE_PDF_BACKEND` | `auto` | `auto` / `mpx` / `pypdf2` |
+| `LITERATURE_MPX_COMMAND` | `mpx` | mpx 可执行文件路径 |
+| `LITERATURE_MPX_TIMEOUT` | `600` | mpx subprocess 超时（秒） |
+| `ZOTERO_PDF_BASE` | — | 链接附件路径前缀 |
+
+换 Quarto 项目时只需改 `LITERATURE_PROJECT_ROOT` / `LITERATURE_CACHE_DIR`，**不必**重新配置 Mathpix 账号。
+
+## 缓存布局
+
+统一命名：**`{citekey}-literature.{json,mmd,tex}`**（同一 citekey 共用同一 basename）。
+
+```
+literature/cache/
+├── mogstad2021a-literature.json   # 索引：元数据、路径、提取信息
+├── mogstad2021a-literature.mmd    # PDF→MMD（OCR）
+└── mogstad2021a-literature.tex    # MMD→TEX（本地 export）
+```
+
+JSON 索引中的 `content_mmd_path` / `content_tex_path` 指向同目录下上述 sidecar 文件。PDF 更新后（mtime 变化）会触发重提取。
+
+旧版命名（`{citekey}__{bib}.json`、PDF 同名 sidecar）仍可读，重新 `extract_to_cache` 会写入新格式。
+
+## 本地测试
+
+测试 bib：[`bib/literature-test.bib`](../../bib/literature-test.bib)（citekey：`card1993`、`mogstad2021a`）。
+
+```bash
+# 解析 smoke
+uv run python bib_resolver.py resolve card1993 --bib bib/literature-test.bib
+
+# 单元测试
+uv run python -m unittest tests.test_mpx_auth tests.test_mpx_extractor tests.test_pdf_extract -v
+
+# 认证状态
+uv run python -m literature_mcp.mpx_auth status
+```
+
+MCP 集成：设 `LITERATURE_PROJECT_ROOT` 为本仓库，先 `check_mpx_auth`，再 `extract_to_cache("card1993", bib_path=".../literature-test.bib")`。
+
+## 能力边界
+
+| 场景 | 行为 |
+|------|------|
+| 学术 PDF + mpx | 高质量 MMD + 扁平 TeX |
+| mpx 不可用 / 未认证 | `check_mpx_auth` 报错；`extract_to_cache` 可回退 PyPDF2 |
+| 扫描版 | mpx OCR 通常优于 PyPDF2 |
+| 分页速读 | `read_literature(pages=[1,2])` → PyPDF2 |
+| MMD 已有、缺 tex | `convert_cached_to_tex`（不重复 OCR） |
+| tex 转换失败 | 检查 mpx 是否可用；MMD 仍保留 |
+
+## 相关文档
+
+- [MCP 配置](configuration.qmd)
+- [工作流总览](../workflow/overview.qmd)

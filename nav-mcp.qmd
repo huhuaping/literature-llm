@@ -14,10 +14,17 @@ title: "MCP 工具"
 | `read_literature` | citekey → 读取 PDF 正文（支持分页） |
 | `search_bib` | 跨项目全部 bib 按标题/作者/关键词搜索 |
 | `list_project_references` | 列出全部 citekey 及来源 bib |
-| `extract_to_cache` | 提取 PDF 全文到 cache 目录 |
-| `get_cached_content` | 读取已缓存的全文（多 bib 时可传 `source_bib`） |
+| `check_mpx_auth` | 检测全局 Mathpix 凭证（`~/.mpx/config`） |
+| `extract_to_cache` | PDF→MMD（OCR）→ 扁平 `.tex`（本地）；PyPDF2 兜底 |
+| `convert_cached_to_tex` | 已有 `.mmd` → `.tex`（不重复 OCR） |
+| `get_cached_content` | 读取已缓存全文（多 bib 时可传 `source_bib`） |
 
 默认加载 `LITERATURE_PROJECT_ROOT` 下 `bib/*.bib` 全部文件；citekey 冲突时返回 `ambiguous: true`。
+
+### 文档
+
+- [MCP 配置](docs/mcp-setup/configuration.qmd)
+- [PDF 全文提取](docs/mcp-setup/pdf-extraction.qmd) — 技术栈、缓存工作流与迭代路径
 
 ### 可选扩展
 

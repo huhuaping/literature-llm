@@ -9,6 +9,7 @@ description: "在 Cursor 中配置 Literature MCP Server"
 - 已安装 [uv](https://docs.astral.sh/uv/)
 - 本仓库已 `uv sync`
 - Zotero Better BibTeX 已将 Collection 导出到 Quarto 项目 `bib/`（可多个 `.bib`），且 `file` 字段含本地 PDF 路径
+- **PDF 全文（mpx 优先）**：已安装 [@mathpix/mpx-cli](https://github.com/Mathpix/mpx-cli)；见下方 Mathpix 认证
 
 ## `~/.cursor/mcp.json` 示例
 
@@ -49,8 +50,23 @@ description: "在 Cursor 中配置 Literature MCP Server"
 | `LITERATURE_BIB_PATH` | 否 | 锁定单个 `.bib`（向后兼容；设置后**不会**自动搜其他 bib） |
 | `LITERATURE_BIB_PATHS` | 否 | 显式指定多个 bib，逗号或分号分隔 |
 | `ZOTERO_PDF_BASE` | 否 | 链接附件根目录，用于 PDF 路径前缀重映射（如 `D:/gdriver/zotero-local`） |
+| `LITERATURE_PDF_BACKEND` | 否 | `auto`（默认）/ `mpx` / `pypdf2` |
+| `LITERATURE_MPX_COMMAND` | 否 | mpx 可执行路径，默认 `mpx` |
+| `LITERATURE_MPX_TIMEOUT` | 否 | mpx 转换超时秒数，默认 `600` |
 
 **发现优先级：** 工具参数 `bib_path` → `LITERATURE_BIB_PATH` → `LITERATURE_BIB_PATHS` → `LITERATURE_PROJECT_ROOT` 下 `bib/*.bib` → 工作目录向上搜索。
+
+## Mathpix 认证
+
+**一次配置，所有 Quarto 项目共用** — 凭证保存在 `~/.mpx/config`，换项目时无需重复登录。
+
+1. `npm install -g @mathpix/mpx-cli`
+2. 任选其一：
+   - `mpx login`（推荐）
+   - 在 **literature-llm 仓库**复制 `.Renviron.example` → `.Renviron`，填写账号后运行 `uv run python -m literature_mcp.mpx_auth sync`
+3. 验证：`uv run python -m literature_mcp.mpx_auth status` 或 MCP 工具 `check_mpx_auth`
+
+详见 [PDF 全文提取](pdf-extraction.qmd#mathpix-认证全局一次)。
 
 ## 可用工具
 
@@ -60,8 +76,12 @@ description: "在 Cursor 中配置 Literature MCP Server"
 | `read_literature` | citekey → 读取 PDF 正文（支持 `pages` 分页） |
 | `search_bib` | 跨全部 bib 按标题/作者/关键词搜索 |
 | `list_project_references` | 列出全部 citekey、来源 bib；统计 `ambiguous_count` |
-| `extract_to_cache` | 提取 PDF 全文到缓存 |
+| `check_mpx_auth` | 检测全局 Mathpix 凭证（`~/.mpx/config`） |
+| `extract_to_cache` | PDF→MMD（OCR）→ MMD→TEX（本地）；失败则 PyPDF2 |
+| `convert_cached_to_tex` | 已有 `.mmd` → 扁平 `.tex`（不重复 OCR） |
 | `get_cached_content` | 读取已缓存全文；多 bib 冲突时可传 `source_bib` |
+
+PDF 全文提取的技术栈、缓存格式、能力边界与长期迭代路径见 **[PDF 全文提取](pdf-extraction.qmd)**。
 
 所有工具均支持可选参数 `bib_path`，用于在 citekey 冲突或只需查特定 bib 时精确指定。
 
@@ -80,7 +100,7 @@ description: "在 Cursor 中配置 Literature MCP Server"
 - MCP 自动跨所有已加载 bib 搜索 citekey
 - 命中结果含 `source_bib`，标明来自哪个文件
 - 同一 citekey 出现在多个 bib 中 → 返回 `ambiguous: true` 及 `alternatives`；此时传 `bib_path` 消歧
-- 缓存文件：单 bib 时为 `{citekey}.json`；多 bib 时为 `{citekey}__{bib_stem}.json`
+- 缓存文件：`{citekey}-literature.json` / `.mmd` / `.tex`（同一 citekey 共用 basename）
 
 **Quarto 侧多 bib 引用：**
 
@@ -99,7 +119,7 @@ MCP 与 Quarto 独立配置：Quarto 决定渲染引用，MCP 决定 Agent 可�
 ```bash
 cd D:/github-follow/literature-llm
 uv run python bib_resolver.py resolve angrist2015 --bib D:/github-follow/causality-guide/causality-analysis.bib
-uv run python -m unittest tests.test_bib_resolver tests.test_multi_bib -v
+uv run python -m unittest tests.test_bib_resolver tests.test_multi_bib tests.test_mpx_auth tests.test_mpx_extractor tests.test_pdf_extract -v
 ```
 
 ## 学术项目中的配置

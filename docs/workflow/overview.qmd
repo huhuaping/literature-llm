@@ -31,7 +31,7 @@ flowchart LR
 |------|------|
 | `bib/` | Zotero 自动导出的 `.bib`（可多个，不要手改） |
 | `literature/notes/` | Agent 生成的结构化阅读笔记（`.qmd`） |
-| `literature/cache/` | MCP 缓存的 PDF 全文提取（JSON） |
+| `literature/cache/` | MCP 缓存的 PDF 全文提取（JSON）；详见 [PDF 全文提取](../mcp-setup/pdf-extraction.qmd) |
 
 ## 双写笔记
 
@@ -46,6 +46,7 @@ flowchart LR
 - 不要手动编辑 `bib/` 下的自动导出文件
 - 阅读笔记写入 `literature/notes/{citekey}.qmd`
 - citekey 在多个 bib 中重复时，MCP 返回 `ambiguous: true`；可传 `bib_path` 精确指定
+- 需要反复分析同一篇 PDF 时：先 `check_mpx_auth`（首次），再 `extract_to_cache`，然后 `get_cached_content`（读 `.mmd` / `.tex`）；若仅有 MMD 缺 TeX，用 `convert_cached_to_tex`（见 [PDF 全文提取](../mcp-setup/pdf-extraction.qmd)）
 
 ## 下一步
 

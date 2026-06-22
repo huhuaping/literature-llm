@@ -9,7 +9,6 @@ description: "针对 Cursor + Quarto 工作流的 Zotero 插件选型"
 | 插件 | 作用 |
 |------|------|
 | **Better BibTeX** | 稳定 citekey、`keep updated` 自动导出、`file` 字段 |
-| **ZotFile** | PDF 重命名与链接附件目录管理 |
 | **Zotero Connector** | 浏览器抓文献 |
 
 ## 推荐补充
@@ -19,6 +18,12 @@ description: "针对 Cursor + Quarto 工作流的 Zotero 插件选型"
 | **ZotMoov** | 多机 Windows 链接附件路径迁移 |
 | **Zotero Better Notes** | Zotero 侧富文本笔记与高亮摘要 |
 | **Zotero PDF Translate** | 外文 PDF 人工阅读辅助 |
+
+## 可选 / 已停更
+
+| 插件 | 说明 |
+|------|------|
+| **ZotFile** | PDF 重命名与链接附件管理；**已停更**。Zotero 原生「Linked Attachment Base directory」+ BBT `file` 字段已足够支撑本工作流，无需强行启用 |
 
 ## 不适用本工作流
 
@@ -31,6 +36,6 @@ description: "针对 Cursor + Quarto 工作流的 Zotero 插件选型"
 
 ## 结论
 
-**BBT `file` 字段 + literature-mcp** 是 Quarto 项目内 `@citekey → PDF` 的正解。Zotero 原生 AI 插件不能替代 Cursor Agent + MCP 写入 `literature/notes/` 的能力。
+**BBT `file` 字段 + literature-mcp** 是 Quarto 项目内 `@citekey → PDF` 的正解。MCP 会自动搜索项目 `bib/` 下全部 `.bib` 文件。Zotero 原生 AI 插件不能替代 Cursor Agent + MCP 写入 `literature/notes/` 的能力。
 
 全库语义检索与 Zotero 笔记回写见 [Zoteus 可选接入](../mcp-setup/zoteus.qmd)。

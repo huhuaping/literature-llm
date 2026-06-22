@@ -26,19 +26,22 @@ Cursor IDE + Zotero（本地 PDF）+ Quarto project 文献知识工作流工具�
     "literature_mcp"
   ],
   "env": {
-    "LITERATURE_BIB_PATH": "D:/github-follow/causality-guide/causality-analysis.bib",
+    "LITERATURE_PROJECT_ROOT": "D:/github-follow/causality-guide",
     "LITERATURE_CACHE_DIR": "D:/github-follow/causality-guide/literature/cache",
-    "LITERATURE_PROJECT_ROOT": "D:/github-follow/causality-guide"
+    "ZOTERO_PDF_BASE": "D:/gdriver/zotero-local",
+    "UV_CACHE_DIR": "D:/github-follow/literature-llm/.uv-cache"
   }
 }
 ```
+
+省略 `LITERATURE_BIB_PATH` 时，MCP 自动加载项目 `bib/` 下全部 `.bib` 并跨文件搜索 citekey。
 
 ### CLI 测试
 
 ```bash
 cd D:/github-follow/literature-llm
 uv run python bib_resolver.py resolve angrist2015 --bib D:/github-follow/causality-guide/causality-analysis.bib
-uv run python -m unittest tests.test_bib_resolver -v
+uv run python -m unittest tests.test_bib_resolver tests.test_multi_bib -v
 ```
 
 ### R 包 littr
@@ -62,7 +65,7 @@ quarto preview
 literature-llm/
 ├── bib_resolver.py          # Better BibTeX 解析器
 ├── literature_mcp/          # MCP server
-├── tests/                   # 单元测试
+├── tests/                   # 单元测试（含 test_multi_bib.py）
 ├── R/littr/                 # R 包
 ├── docs/                    # Quarto 文档
 ├── templates/               # 学术项目模板

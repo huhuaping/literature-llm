@@ -8,16 +8,16 @@ description: "Cursor + Zotero + Quarto 文献知识工作流概览"
 
 把 **Zotero 本地 PDF**、**Quarto 学术写作** 和 **Cursor Agent** 串成一条可复用的文献工作流：
 
-1. Zotero 用 Better BibTeX 自动导出 `.bib`
+1. Zotero 用 Better BibTeX 自动导出到 `bib/`（可多个 `.bib`）
 2. Quarto 项目引用 `@citekey` 写正文
-3. Cursor Agent 通过 MCP 按 citekey 读取 PDF、生成结构化笔记
+3. Cursor Agent 通过 MCP 跨全部 bib 按 citekey 读取 PDF、生成结构化笔记
 
 ## 数据流
 
 ```mermaid
 flowchart LR
     Zotero["Zotero 库"] --> BBT["Better BibTeX 导出"]
-    BBT --> Bib["project.bib"]
+    BBT --> Bib["bib/*.bib"]
     Bib --> Quarto["Quarto @citekey"]
     Bib --> MCP["Literature MCP"]
     MCP --> PDF["本地 PDF"]
@@ -29,7 +29,7 @@ flowchart LR
 
 | 路径 | 用途 |
 |------|------|
-| `bib/` | Zotero 自动导出的 `.bib`（不要手改） |
+| `bib/` | Zotero 自动导出的 `.bib`（可多个，不要手改） |
 | `literature/notes/` | Agent 生成的结构化阅读笔记（`.qmd`） |
 | `literature/cache/` | MCP 缓存的 PDF 全文提取（JSON） |
 
@@ -42,9 +42,10 @@ flowchart LR
 
 ## Agent 使用约定
 
-- 遇到 `@citekey` 或文献问题，优先调用 **Literature MCP** 工具
+- 遇到 `@citekey` 或文献问题，优先调用 **Literature MCP** 工具（自动搜索 `bib/` 下全部 `.bib`）
 - 不要手动编辑 `bib/` 下的自动导出文件
 - 阅读笔记写入 `literature/notes/{citekey}.qmd`
+- citekey 在多个 bib 中重复时，MCP 返回 `ambiguous: true`；可传 `bib_path` 精确指定
 
 ## 下一步
 

@@ -8,9 +8,11 @@ description: "在 Cursor 中配置 Literature MCP Server"
 
 - 已安装 [uv](https://docs.astral.sh/uv/)
 - 本仓库已 `uv sync`
-- Zotero Better BibTeX 已导出项目 `.bib`，且 `file` 字段含本地 PDF 路径
+- Zotero Better BibTeX 已将 Collection 导出到 Quarto 项目 `bib/`（可多个 `.bib`），且 `file` 字段含本地 PDF 路径
 
 ## `~/.cursor/mcp.json` 示例
+
+**推荐配置（多 bib 自动发现）：**
 
 ```json
 {
@@ -26,36 +28,69 @@ description: "在 Cursor 中配置 Literature MCP Server"
         "literature_mcp"
       ],
       "env": {
-        "LITERATURE_BIB_PATH": "D:/github-follow/causality-guide/causality-analysis.bib",
+        "LITERATURE_PROJECT_ROOT": "D:/github-follow/causality-guide",
         "LITERATURE_CACHE_DIR": "D:/github-follow/causality-guide/literature/cache",
-        "ZOTERO_PDF_BASE": ""
+        "ZOTERO_PDF_BASE": "D:/gdriver/zotero-local",
+        "UV_CACHE_DIR": "D:/github-follow/literature-llm/.uv-cache"
       }
     }
   }
 }
 ```
 
+换 Quarto 项目时，只需修改 `LITERATURE_PROJECT_ROOT` 与 `LITERATURE_CACHE_DIR`。
+
 ### 环境变量说明
 
 | 变量 | 必填 | 说明 |
 |------|------|------|
-| `LITERATURE_BIB_PATH` | 是* | Better BibTeX 导出的 `.bib` 绝对路径 |
-| `LITERATURE_CACHE_DIR` | 否 | PDF 缓存目录；未设置时推断为 bib 同级的 `literature/cache/` |
-| `LITERATURE_PROJECT_ROOT` | 否 | Quarto 项目根目录；用于自动发现 bib 文件 |
-| `ZOTERO_PDF_BASE` | 否 | 可选 PDF 路径前缀，用于路径重映射 |
+| `LITERATURE_PROJECT_ROOT` | **推荐** | Quarto 项目根；自动加载 `bib/*.bib` 下**全部**文件 |
+| `LITERATURE_CACHE_DIR` | 否 | PDF 缓存目录；未设置时推断为 `{project}/literature/cache/` |
+| `LITERATURE_BIB_PATH` | 否 | 锁定单个 `.bib`（向后兼容；设置后**不会**自动搜其他 bib） |
+| `LITERATURE_BIB_PATHS` | 否 | 显式指定多个 bib，逗号或分号分隔 |
+| `ZOTERO_PDF_BASE` | 否 | 链接附件根目录，用于 PDF 路径前缀重映射（如 `D:/gdriver/zotero-local`） |
 
-\* 若设置了 `LITERATURE_PROJECT_ROOT` 或 MCP 工作目录在项目内，可省略 `LITERATURE_BIB_PATH`，将自动搜索 `bib/*.bib` 或项目根目录下的 `.bib` 文件。
+**发现优先级：** 工具参数 `bib_path` → `LITERATURE_BIB_PATH` → `LITERATURE_BIB_PATHS` → `LITERATURE_PROJECT_ROOT` 下 `bib/*.bib` → 工作目录向上搜索。
 
 ## 可用工具
 
 | 工具 | 说明 |
 |------|------|
-| `resolve_citekey` | citekey → 元数据 + PDF 路径 |
+| `resolve_citekey` | citekey → 元数据 + PDF 路径；多 bib 时含 `source_bib`、`bib_paths` |
 | `read_literature` | citekey → 读取 PDF 正文（支持 `pages` 分页） |
-| `search_bib` | 在 bib 内按标题/作者/关键词搜索 |
-| `list_project_references` | 列出全部 citekey |
+| `search_bib` | 跨全部 bib 按标题/作者/关键词搜索 |
+| `list_project_references` | 列出全部 citekey、来源 bib；统计 `ambiguous_count` |
 | `extract_to_cache` | 提取 PDF 全文到缓存 |
-| `get_cached_content` | 读取已缓存全文 |
+| `get_cached_content` | 读取已缓存全文；多 bib 冲突时可传 `source_bib` |
+
+所有工具均支持可选参数 `bib_path`，用于在 citekey 冲突或只需查特定 bib 时精确指定。
+
+## 多 bib 项目
+
+典型场景：Quarto 项目 `bib/` 下有多个 Zotero 同步导出（如 `main.bib`、`methods.bib`）。
+
+| 做法 | 说明 |
+|------|------|
+| **推荐** | 只设 `LITERATURE_PROJECT_ROOT`，省略 `LITERATURE_BIB_PATH` |
+| **部分 bib** | 设 `LITERATURE_BIB_PATHS` 为逗号/分号分隔的路径列表 |
+| **单 bib 锁定** | 设 `LITERATURE_BIB_PATH`（旧项目兼容） |
+
+行为说明：
+
+- MCP 自动跨所有已加载 bib 搜索 citekey
+- 命中结果含 `source_bib`，标明来自哪个文件
+- 同一 citekey 出现在多个 bib 中 → 返回 `ambiguous: true` 及 `alternatives`；此时传 `bib_path` 消歧
+- 缓存文件：单 bib 时为 `{citekey}.json`；多 bib 时为 `{citekey}__{bib_stem}.json`
+
+**Quarto 侧多 bib 引用：**
+
+```yaml
+bibliography:
+  - bib/main.bib
+  - bib/methods.bib
+```
+
+MCP 与 Quarto 独立配置：Quarto 决定渲染引用，MCP 决定 Agent 可读哪些 bib。
 
 ## CLI 独立测试
 
@@ -64,11 +99,18 @@ description: "在 Cursor 中配置 Literature MCP Server"
 ```bash
 cd D:/github-follow/literature-llm
 uv run python bib_resolver.py resolve angrist2015 --bib D:/github-follow/causality-guide/causality-analysis.bib
+uv run python -m unittest tests.test_bib_resolver tests.test_multi_bib -v
 ```
 
 ## 学术项目中的配置
 
-复制 `templates/quarto-academic-project/` 到目标项目后，将 `AGENTS.template.md` 重命名为 `AGENTS.md`，并填写项目专属的 bib 与 cache 路径。
+复制 `templates/quarto-academic-project/` 到目标项目后：
+
+1. 将 `AGENTS.template.md` 重命名为 `AGENTS.md`
+2. 在 Zotero 导出 Collection 到 `bib/`
+3. 在 `~/.cursor/mcp.json` 设置 `LITERATURE_PROJECT_ROOT` 指向该项目
+
+无需在 MCP 配置中逐一列出每个 `.bib` 文件。
 
 ## 可选：Zoteus 全库检索
 

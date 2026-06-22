@@ -9,6 +9,22 @@ title: "项目模板"
 ### 使用方法
 
 1. 复制模板目录和文件到你的 Quarto 项目根目录
-2. 将 `AGENTS.template.md` 重命名为 `AGENTS.md`，填写 bib 路径
-3. 在 Zotero 导出 Collection 到 `bib/my-zotero.bib`
-4. 在 `_quarto.yml` 添加 `bibliography: bib/my-zotero.bib`
+2. 将 `AGENTS.template.md` 重命名为 `AGENTS.md`，填写项目根路径与 MCP 环境变量
+3. 在 Zotero 将各 Collection 导出到 `bib/`（可多个 `.bib`，Better BibTeX + Keep updated）
+4. 在 `_quarto.yml` 配置 `bibliography`（单个或多个 bib，见下方示例）
+
+**Quarto 单 bib：**
+
+```yaml
+bibliography: bib/main.bib
+```
+
+**Quarto 多 bib：**
+
+```yaml
+bibliography:
+  - bib/main.bib
+  - bib/methods.bib
+```
+
+MCP 无需在 `mcp.json` 中逐一列出 bib 文件；设置 `LITERATURE_PROJECT_ROOT` 后会自动加载 `bib/*.bib`。

@@ -6,12 +6,12 @@ title: "工作流说明"
 
 ### 已有能力
 
-- **Zotero → bib**：Better BibTeX 自动导出，`file` 字段含本地 PDF 路径
+- **Zotero → bib**：Better BibTeX 自动导出到 `bib/`（可多个 `.bib`），`file` 字段含本地 PDF 路径
 - **Quarto 引用**：`_quarto.yml` 配置 `bibliography`，qmd 中使用 `@citekey`
 
 ### 本仓库补齐的能力
 
-- **citekey → PDF**：解析 bib 中 Better BibTeX 的 `file` 字段
+- **citekey → PDF**：解析 bib 中 Better BibTeX 的 `file` 字段（跨 `bib/*.bib` 搜索）
 - **PDF → Agent**：MCP 工具 `read_literature` 按 citekey 读取正文
 - **Agent → 笔记**：结构化分析写入 `literature/notes/{citekey}.qmd`
 

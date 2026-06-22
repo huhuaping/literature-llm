@@ -14,10 +14,12 @@ Ensure `uv` is on PATH and run `uv sync` in the repo root first.
 
 ## Usage
 
+`littr` wraps the single-bib CLI. For multi-bib projects, prefer **Literature MCP** (auto-loads all `bib/*.bib` via `LITERATURE_PROJECT_ROOT`).
+
 ```r
 library(littr)
 
-lit_resolve("angrist2015", bib = "causality-analysis.bib")
-lit_bib_search("regression discontinuity", bib = "causality-analysis.bib")
-lit_list_citekeys(bib = "causality-analysis.bib")
+lit_resolve("angrist2015", bib = "bib/main.bib")
+lit_bib_search("regression discontinuity", bib = "bib/main.bib")
+lit_list_citekeys(bib = "bib/main.bib")
 ```

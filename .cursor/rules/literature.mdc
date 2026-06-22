@@ -14,11 +14,14 @@ alwaysApply: true
 ## Citekey & PDF access
 
 - When the user mentions `@citekey`, a paper title, or asks to read/summarize literature, use the **Literature MCP** tools:
-  - `resolve_citekey` — metadata and PDF path
+  - `resolve_citekey` — metadata and PDF path (returns `source_bib` when multiple bibs exist)
   - `read_literature` — PDF text (pass `pages` for partial reads)
-  - `search_bib` — find entries by query
-  - `list_project_references` — list available citekeys
+  - `search_bib` — find entries across all `bib/*.bib` files
+  - `list_project_references` — list available citekeys and their source bib
   - `extract_to_cache` / `get_cached_content` — for long documents
+
+- MCP auto-loads all `bib/*.bib` when `LITERATURE_PROJECT_ROOT` is set and `LITERATURE_BIB_PATH` is omitted.
+- If `resolve_citekey` returns `ambiguous: true`, retry with `bib_path` set to the intended `.bib` file.
 
 ## Bib file protection
 

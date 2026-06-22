@@ -138,6 +138,25 @@ class BibResolver:
         return results
 
 
+def _entry_to_resolve_result(
+    citekey: str,
+    entry: BibEntry,
+    *,
+    source_bib: str,
+    pdf_base: str | None = None,
+) -> dict[str, Any]:
+    pdf_path = resolve_pdf_path(entry.fields.get("file"), base_prefix=pdf_base)
+    return {
+        "success": True,
+        "citekey": citekey,
+        "entry_type": entry.entry_type,
+        "fields": entry.fields,
+        "pdf_path": pdf_path,
+        "pdf_exists": bool(pdf_path and os.path.isfile(pdf_path)),
+        "source_bib": source_bib,
+    }
+
+
 def resolve_citekey(
     citekey: str,
     bib_path: str | Path,
@@ -154,15 +173,114 @@ def resolve_citekey(
             "error": f"Citekey not found: {citekey}",
         }
 
-    pdf_path = resolve_pdf_path(entry.fields.get("file"), base_prefix=pdf_base)
-    return {
-        "success": True,
-        "citekey": citekey,
-        "entry_type": entry.entry_type,
-        "fields": entry.fields,
-        "pdf_path": pdf_path,
-        "pdf_exists": bool(pdf_path and os.path.isfile(pdf_path)),
-    }
+    return _entry_to_resolve_result(
+        citekey,
+        entry,
+        source_bib=str(Path(bib_path).resolve()),
+        pdf_base=pdf_base,
+    )
+
+
+@dataclass
+class BibMatch:
+    entry: BibEntry
+    source_bib: str
+
+
+class MultiBibResolver:
+    """Resolve citekeys across multiple Better BibTeX export files."""
+
+    def __init__(self, bib_paths: list[str | Path]):
+        if not bib_paths:
+            raise ValueError("At least one bib path is required")
+
+        self.bib_paths = [str(Path(path).resolve()) for path in bib_paths]
+        self._matches: dict[str, list[BibMatch]] = {}
+        self._resolvers: dict[str, BibResolver] = {}
+
+        for bib_path in self.bib_paths:
+            resolver = BibResolver(bib_path)
+            self._resolvers[bib_path] = resolver
+            for entry in resolver._entries.values():
+                self._matches.setdefault(entry.citekey, []).append(
+                    BibMatch(entry=entry, source_bib=bib_path)
+                )
+
+    def resolve(self, citekey: str) -> list[BibMatch]:
+        return self._matches.get(citekey, [])
+
+    def list_citekeys(self) -> list[dict[str, Any]]:
+        rows: list[dict[str, Any]] = []
+        for citekey in sorted(self._matches):
+            matches = self._matches[citekey]
+            rows.append(
+                {
+                    "citekey": citekey,
+                    "source_bib": matches[0].source_bib,
+                    "ambiguous": len(matches) > 1,
+                    "sources": [match.source_bib for match in matches],
+                }
+            )
+        return rows
+
+    def search(self, query: str) -> list[BibMatch]:
+        needle = query.casefold()
+        results: list[BibMatch] = []
+        seen: set[tuple[str, str]] = set()
+
+        for bib_path, resolver in self._resolvers.items():
+            for entry in resolver.search(query):
+                key = (entry.citekey, bib_path)
+                if key in seen:
+                    continue
+                seen.add(key)
+                results.append(BibMatch(entry=entry, source_bib=bib_path))
+
+        return results
+
+
+def resolve_citekey_multi(
+    citekey: str,
+    bib_paths: list[str | Path],
+    *,
+    pdf_base: str | None = None,
+) -> dict[str, Any]:
+    """Resolve a citekey across one or more bib files."""
+    if len(bib_paths) == 1:
+        return resolve_citekey(citekey, bib_paths[0], pdf_base=pdf_base)
+
+    resolver = MultiBibResolver(bib_paths)
+    matches = resolver.resolve(citekey)
+    if not matches:
+        return {
+            "success": False,
+            "citekey": citekey,
+            "error": f"Citekey not found: {citekey}",
+            "bib_paths": resolver.bib_paths,
+        }
+
+    if len(matches) > 1:
+        return {
+            "success": False,
+            "citekey": citekey,
+            "ambiguous": True,
+            "error": f"Citekey {citekey!r} appears in multiple bib files",
+            "alternatives": [
+                {
+                    "source_bib": match.source_bib,
+                    "title": match.entry.fields.get("title", ""),
+                }
+                for match in matches
+            ],
+        }
+
+    match = matches[0]
+    return _entry_to_resolve_result(
+        citekey,
+        match.entry,
+        source_bib=match.source_bib,
+        pdf_base=pdf_base,
+    )
 
 
 def _build_parser() -> argparse.ArgumentParser:

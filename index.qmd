@@ -8,7 +8,7 @@ description: "Cursor IDE + Zotero + Quarto 文献知识管理与应用"
 本仓库是 **Cursor Agent + Zotero（本地 PDF）+ Quarto project** 文献工作流的工具与文档中心，承担三重角色：
 
 1. **Quarto 文档站** — 工作流说明、MCP 配置、Zotero 插件评估
-2. **MCP 工具库** — `src/literature_mcp/` 提供 citekey → PDF 解析与读取
+2. **MCP 工具库** — `literature_mcp/` 提供 citekey → PDF 解析与读取（支持 `bib/` 下多文件）
 3. **项目模板源** — `templates/quarto-academic-project/` 可复制到学术写作项目
 
 ## 核心链路
@@ -25,11 +25,11 @@ Zotero → Better BibTeX (keep updated) → bib/*.bib
 
 从 `templates/quarto-academic-project/` 复制 `bib/`、`literature/`、`AGENTS.md` 和 `.cursor/rules/` 到你的写作项目。
 
-在 Zotero 中将项目 Collection 导出为 `bib/my-zotero.bib`（Better BibTeX，Keep updated）。
+在 Zotero 中将项目 Collection（可多个）分别导出到 `bib/` 目录（Better BibTeX，Keep updated）。例如 `bib/main.bib`、`bib/methods.bib`。
 
 ### 2. 配置 Cursor MCP
 
-在 `~/.cursor/mcp.json` 中注册 `literature-mcp`，设置 `LITERATURE_BIB_PATH` 指向当前项目的 bib 文件。详见 MCP 配置文档。
+在 `~/.cursor/mcp.json` 中注册 `literature-mcp`，设置 `LITERATURE_PROJECT_ROOT` 指向当前 Quarto 项目；MCP 会自动加载 `bib/` 下全部 `.bib` 文件。详见 MCP 配置文档。
 
 ### 3. 使用 Agent
 

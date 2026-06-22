@@ -105,3 +105,54 @@ def discover_cache_dir(explicit: str | None = None) -> Path:
 
     path.mkdir(parents=True, exist_ok=True)
     return path
+
+
+def discover_project_root() -> Path | None:
+    explicit = os.environ.get("LITERATURE_PROJECT_ROOT", "").strip()
+    if explicit:
+        return Path(explicit)
+    explicit = os.environ.get("LITERATURE_LLM_ROOT", "").strip()
+    if explicit:
+        return Path(explicit)
+    cwd = Path.cwd()
+    for directory in (cwd, *cwd.parents):
+        if (directory / "bib").is_dir() or (directory / "literature-llm.Rproj").is_file():
+            return directory
+        if directory.name.lower() in {"github-follow", "projects", "workspace"}:
+            break
+    return None
+
+
+def discover_mpx_command() -> str:
+    return os.environ.get("LITERATURE_MPX_COMMAND", "mpx").strip() or "mpx"
+
+
+def discover_pdf_backend() -> str:
+    backend = os.environ.get("LITERATURE_PDF_BACKEND", "auto").strip().lower()
+    if backend not in {"auto", "mpx", "pypdf2"}:
+        return "auto"
+    return backend
+
+
+def discover_mpx_timeout() -> int:
+    raw = os.environ.get("LITERATURE_MPX_TIMEOUT", "600").strip()
+    try:
+        return max(30, int(raw))
+    except ValueError:
+        return 600
+
+
+def cache_stem(citekey: str, source_bib: str | None = None) -> str:
+    """Unified cache basename for .json / .mmd / .tex sidecars: {citekey}-literature."""
+    _ = source_bib  # same stem per citekey within a project cache directory
+    return f"{citekey}-literature"
+
+
+def cache_paths(cache_dir: Path, citekey: str, source_bib: str | None = None) -> dict[str, Path]:
+    """Return canonical cache file paths for a citekey."""
+    stem = cache_stem(citekey, source_bib)
+    return {
+        "json": cache_dir / f"{stem}.json",
+        "mmd": cache_dir / f"{stem}.mmd",
+        "tex": cache_dir / f"{stem}.tex",
+    }

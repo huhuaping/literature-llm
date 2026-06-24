@@ -1,5 +1,5 @@
 ---
-description: Literature workflow — use MCP for citekeys, protect bib exports, write notes to literature/notes/
+description: Literature workflow — dual MCP (literature + zoteus), protect bib exports, write notes to literature/notes/
 globs:
   - "**/*.qmd"
   - "literature/**"
@@ -11,9 +11,22 @@ alwaysApply: true
 
 # Literature Workflow Rules
 
-## Citekey & PDF access
+## Dual MCP division
 
-- When the user mentions `@citekey`, a paper title, or asks to read/summarize literature, use the **Literature MCP** tools:
+| Task | MCP |
+|------|-----|
+| `@citekey` → PDF / cache fulltext | **literature** |
+| Search project `bib/*.bib` | **literature** |
+| Full-library semantic search | **zoteus** |
+| Zotero highlights / indexed fulltext | **zoteus** |
+| Structured analysis | `literature/notes/{citekey}.qmd` |
+| Zotero short note + tags | **zoteus** (Cloud; `ZOTERO_API_KEY`) |
+
+**PDF rule:** Zotero Cloud does not store PDFs. Never use Cloud API for PDF bytes; use literature `read_literature` / `get_cached_content`.
+
+## Citekey & PDF access (literature MCP)
+
+- When the user mentions `@citekey`, a paper title, or asks to read/summarize literature:
   - `resolve_citekey` — metadata and PDF path (returns `source_bib` when multiple bibs exist)
   - `read_literature` — PDF text (pass `pages` for partial reads)
   - `search_bib` — find entries across all `bib/*.bib` files
@@ -21,9 +34,22 @@ alwaysApply: true
   - `extract_to_cache` / `get_cached_content` — full document; cache sidecars `{citekey}-literature.{json,mmd,tex}`
   - `convert_cached_to_tex` — MMD → TeX only (no OCR quota)
   - `check_mpx_auth` — verify global `~/.mpx/config` (one-time setup)
+  - `bridge_citekey_to_zotero` — map citekey → Zotero `itemKey` (local API first)
+  - `compare_with_zotero_library` — cross-reference Zotero hits with project bib
 
 - MCP auto-loads all `bib/*.bib` when `LITERATURE_PROJECT_ROOT` is set and `LITERATURE_BIB_PATH` is omitted.
 - If `resolve_citekey` returns `ambiguous: true`, retry with `bib_path` set to the intended `.bib` file.
+- Prefer `get_cached_content` over re-OCR when cache exists.
+
+## Zoteus (when installed)
+
+- Citekey bridge: `resolve_citekey` → DOI → `zotero_search_items` → `itemKey`
+- Dual-read: `get_cached_content` + `zotero_get_fulltext(item_key, query=...)`
+- Dual-write: after Quarto note → `zotero_create_items` child note + `zotero_manage_tags`
+- **Never** call `zotero_delete_items`
+- First semantic search: `zotero_index action:"build"`
+
+Test fixture: `bib/literature-test.bib` (`card1993`, `mogstad2021a`, `wanghaiyan2020`). Do not use open-ended panel-data library searches for acceptance.
 
 ## Bib file protection
 
@@ -39,4 +65,5 @@ alwaysApply: true
 ## This repo
 
 - MCP server code lives in `literature_mcp/`; bib parsing in `bib_resolver.py`.
+- Dual MCP docs: `docs/workflow/dual-mcp.qmd`, `docs/mcp-setup/zoteus.qmd`.
 - Documentation site: `quarto preview` from repo root.

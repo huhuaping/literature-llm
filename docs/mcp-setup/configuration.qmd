@@ -13,7 +13,43 @@ description: "在 Cursor 中配置 Literature MCP Server"
 
 ## `~/.cursor/mcp.json` 示例
 
-**推荐配置（多 bib 自动发现）：**
+**推荐配置（literature-llm 本仓库 + 可选 Zoteus）：**
+
+```json
+{
+  "mcpServers": {
+    "literature": {
+      "command": "uv",
+      "args": [
+        "--directory",
+        "D:/github-follow/literature-llm",
+        "run",
+        "python",
+        "-m",
+        "literature_mcp"
+      ],
+      "env": {
+        "LITERATURE_PROJECT_ROOT": "D:/github-follow/literature-llm",
+        "LITERATURE_CACHE_DIR": "D:/github-follow/literature-llm/literature/cache",
+        "UV_CACHE_DIR": "D:/github-follow/literature-llm/.uv-cache",
+        "ZOTERO_API_KEY": "<与 zoteus 相同 Key；bridge Cloud 回退>"
+      }
+    },
+    "zoteus": {
+      "command": "npx",
+      "args": ["-y", "@oscardvs/zoteus"],
+      "env": {
+        "ZOTEUS_LOCAL": "auto",
+        "ZOTEUS_EMBEDDINGS": "local",
+        "ZOTERO_API_KEY": "<你的 Key>",
+        "ZOTEUS_READ_ONLY": "false"
+      }
+    }
+  }
+}
+```
+
+**其他 Quarto 项目（仅 literature）：**
 
 ```json
 {
@@ -53,6 +89,7 @@ description: "在 Cursor 中配置 Literature MCP Server"
 | `LITERATURE_PDF_BACKEND` | 否 | `auto`（默认）/ `mpx` / `pypdf2` |
 | `LITERATURE_MPX_COMMAND` | 否 | mpx 可执行路径，默认 `mpx` |
 | `LITERATURE_MPX_TIMEOUT` | 否 | mpx 转换超时秒数，默认 `600` |
+| `ZOTERO_API_KEY` | 否 | 可选：供 `bridge_citekey_to_zotero` 等在本地 Zotero 不可用时走 Cloud；与 zoteus 共用同一 Key |
 
 **发现优先级：** 工具参数 `bib_path` → `LITERATURE_BIB_PATH` → `LITERATURE_BIB_PATHS` → `LITERATURE_PROJECT_ROOT` 下 `bib/*.bib` → 工作目录向上搜索。
 
@@ -80,6 +117,8 @@ description: "在 Cursor 中配置 Literature MCP Server"
 | `extract_to_cache` | PDF→MMD（OCR）→ MMD→TEX（本地）；失败则 PyPDF2 |
 | `convert_cached_to_tex` | 已有 `.mmd` → 扁平 `.tex`（不重复 OCR） |
 | `get_cached_content` | 读取已缓存全文；多 bib 冲突时可传 `source_bib` |
+| `bridge_citekey_to_zotero` | citekey → Zotero `itemKey`（本地 API 优先） |
+| `compare_with_zotero_library` | Zotero 搜索命中与项目 bib 交叉对照 |
 
 PDF 全文提取的技术栈、缓存格式、能力边界与长期迭代路径见 **[PDF 全文提取](pdf-extraction.qmd)**。
 
@@ -118,8 +157,8 @@ MCP 与 Quarto 独立配置：Quarto 决定渲染引用，MCP 决定 Agent 可�
 
 ```bash
 cd D:/github-follow/literature-llm
-uv run python bib_resolver.py resolve angrist2015 --bib D:/github-follow/causality-guide/causality-analysis.bib
-uv run python -m unittest tests.test_bib_resolver tests.test_multi_bib tests.test_mpx_auth tests.test_mpx_extractor tests.test_pdf_extract -v
+uv run python bib_resolver.py resolve mogstad2021a --bib bib/literature-test.bib
+powershell -File scripts/run-tests.ps1
 ```
 
 ## 学术项目中的配置
@@ -132,6 +171,6 @@ uv run python -m unittest tests.test_bib_resolver tests.test_multi_bib tests.tes
 
 无需在 MCP 配置中逐一列出每个 `.bib` 文件。
 
-## 可选：Zoteus 全库检索
+## 可选：Zoteus 全库检索与双写
 
-见 [Zoteus 可选接入](zoteus.qmd)。
+见 [Zoteus 接入](zoteus.qmd) 与 [双 MCP 工作流](../workflow/dual-mcp.qmd)。`~/.cursor/mcp.json` 中与 `literature` 并列添加 `zoteus` 条目；`ZOTERO_API_KEY` 仅放本地配置，不入库。

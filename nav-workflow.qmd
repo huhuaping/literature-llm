@@ -21,3 +21,10 @@ title: "工作流说明"
 |------|------|
 | **Zotero Notes** | 原始高亮、短评、阅读状态标签 |
 | **Quarto literature/notes/** | Agent 生成的结构化分析、可引用段落草稿 |
+
+### Phase 2：双 MCP
+
+- **literature MCP** — PDF / cache、项目 bib、Zotero 桥接（10 工具）
+- **Zoteus MCP** — 全库语义搜索、高亮、Cloud 笔记回写
+
+详见 [双 MCP 工作流](docs/workflow/dual-mcp.qmd)、[风险与运维](docs/workflow/risks-and-ops.qmd)。

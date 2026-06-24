@@ -19,11 +19,16 @@ flowchart LR
     Zotero["Zotero 库"] --> BBT["Better BibTeX 导出"]
     BBT --> Bib["bib/*.bib"]
     Bib --> Quarto["Quarto @citekey"]
-    Bib --> MCP["Literature MCP"]
-    MCP --> PDF["本地 PDF"]
+    Bib --> LitMCP["Literature MCP"]
+    LitMCP --> PDF["本地 PDF / cache"]
     PDF --> Notes["literature/notes/"]
     Notes --> Quarto
+    Zotero --> Zoteus["Zoteus MCP"]
+    Zoteus -->|"语义/高亮"| Notes
+    Zoteus -->|"Cloud 写 note"| Zotero
 ```
+
+Cloud Web library 同步条目 metadata 与笔记，**不含 PDF**；PDF 始终经 literature MCP 本地路径读取。
 
 ## 目录约定
 
@@ -31,7 +36,8 @@ flowchart LR
 |------|------|
 | `bib/` | Zotero 自动导出的 `.bib`（可多个，不要手改） |
 | `literature/notes/` | Agent 生成的结构化阅读笔记（`.qmd`） |
-| `literature/cache/` | MCP 缓存的 PDF 全文提取（JSON）；详见 [PDF 全文提取](../mcp-setup/pdf-extraction.qmd) |
+| `literature/cache/` | MCP 缓存的 PDF 全文提取（`{citekey}-literature.{json,mmd,tex}`）；详见 [PDF 全文提取](../mcp-setup/pdf-extraction.qmd) |
+| `literature/notes/` | Agent 结构化阅读笔记（`.qmd`）；可能含 Zotero itemKey，提交前请审查 |
 
 ## 双写笔记
 
@@ -43,6 +49,7 @@ flowchart LR
 ## Agent 使用约定
 
 - 遇到 `@citekey` 或文献问题，优先调用 **Literature MCP** 工具（自动搜索 `bib/` 下全部 `.bib`）
+- 全库语义搜索、读 Zotero 高亮、写 Zotero 短评 → **Zoteus MCP**（见 [双 MCP 工作流](dual-mcp.qmd)）
 - 不要手动编辑 `bib/` 下的自动导出文件
 - 阅读笔记写入 `literature/notes/{citekey}.qmd`
 - citekey 在多个 bib 中重复时，MCP 返回 `ambiguous: true`；可传 `bib_path` 精确指定
@@ -50,5 +57,8 @@ flowchart LR
 
 ## 下一步
 
+- [双 MCP 工作流](dual-mcp.qmd)
+- [风险与运维](risks-and-ops.qmd)
 - [MCP 配置](../mcp-setup/configuration.qmd)
+- [Zoteus 接入](../mcp-setup/zoteus.qmd)
 - [项目模板](../../nav-templates.qmd)

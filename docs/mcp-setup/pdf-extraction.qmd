@@ -117,7 +117,7 @@ JSON 索引中的 `content_mmd_path` / `content_tex_path` 指向同目录下上�
 
 ## 本地测试
 
-测试 bib：[`bib/literature-test.bib`](../../bib/literature-test.bib)（citekey：`card1993`、`mogstad2021a`）。
+测试 bib：[`bib/literature-test.bib`](../../bib/literature-test.bib)（citekey：`card1993`、`mogstad2021a`、`wanghaiyan2020`）。
 
 ```bash
 # 解析 smoke

@@ -2,7 +2,7 @@
 
 ## Literature Workflow
 
-This project uses the **Literature MCP** server for citekey → PDF resolution.
+This project uses **Literature MCP** (citekey → PDF) and optionally **Zoteus MCP** (semantic search, Zotero highlights, Cloud note writeback).
 
 ### Paths (fill in after copying template)
 
@@ -15,22 +15,51 @@ This project uses the **Literature MCP** server for citekey → PDF resolution.
 
 ### MCP env (in `~/.cursor/mcp.json`)
 
+**Literature:**
+
 ```json
 "LITERATURE_PROJECT_ROOT": "{{PROJECT_ROOT}}",
 "LITERATURE_CACHE_DIR": "{{LITERATURE_CACHE_DIR}}",
 "ZOTERO_PDF_BASE": "{{ZOTERO_PDF_BASE}}"
 ```
 
-Omit `LITERATURE_BIB_PATH` to search all `bib/*.bib` files automatically. Set it only when you need a single explicit bib.
+**Zoteus (optional, for dual-write):**
+
+```json
+"zoteus": {
+  "command": "npx",
+  "args": ["-y", "@oscardvs/zoteus"],
+  "env": {
+    "ZOTEUS_LOCAL": "auto",
+    "ZOTEUS_EMBEDDINGS": "local",
+    "ZOTERO_API_KEY": "<paste key; not in git>",
+    "ZOTEUS_READ_ONLY": "false"
+  }
+}
+```
+
+Omit `LITERATURE_BIB_PATH` to search all `bib/*.bib` files automatically.
 
 ## Agent Rules
 
-- When the user references `@citekey` or asks about a paper, use **Literature MCP** tools (`resolve_citekey`, `read_literature`, `search_bib`).
-- MCP searches all `bib/*.bib` by default; check `source_bib` in responses.
-- If `ambiguous: true`, pass `bib_path` to disambiguate.
-- **Do not edit** files in `bib/` — they are Zotero Better BibTeX auto-exports.
+### Literature MCP
+
+- When the user references `@citekey` or asks about a paper, use **Literature MCP** (`resolve_citekey`, `get_cached_content`, `search_bib`).
+- PDF always via local bib path or cache — not Zotero Cloud.
+- **Do not edit** files in `bib/`.
 - Write structured reading notes to `literature/notes/{citekey}.qmd`.
-- Keep Zotero Notes for raw highlights; use Quarto notes for analysis drafts.
+
+### Zoteus MCP (when configured)
+
+- Semantic search: `zotero_semantic_search`; first run `zotero_index action:"build"`.
+- Highlights: `zotero_get_fulltext` after citekey → `itemKey` bridge.
+- Dual-write: Quarto note + `zotero_create_items` child note + `zotero_manage_tags`.
+- **Never** `zotero_delete_items`.
+
+### Citekey bridge
+
+1. `resolve_citekey` → DOI/title
+2. `zotero_search_items` or `bridge_citekey_to_zotero`
 
 ## Quarto Bibliography
 

@@ -1,0 +1,61 @@
+---
+title: "The Causal Interpretation of 2SLS with Multiple IVs"
+date: "2026-06-23"
+description: "Mogstad et al. (2021) — partial monotonicity and 2SLS as weighted average of LATEs"
+citekey: mogstad2021a
+doi: "10.1257/aer.20190221"
+zotero_item_key: EN2FYKQT
+---
+
+## 核心问题
+
+当存在**多个工具变量（IV）**时，2SLS 估计量是否仍可解释为 complier 子群体 LATE 的（正）加权平均？经典论证依赖 **monotonicity**，但作者证明：在多于一个 IV 时，全局 monotonicity 实质上要求选择行为同质。
+
+## 主要贡献
+
+1. **Partial monotonicity**：放宽为「对每个 IV 单独单调」，并给出 2SLS estimand 可解释为 LATE 加权平均的**可检验充分/必要条件**。
+2. **实证应用**：以大学回报的多 IV 设定说明标准 monotonicity 与数据不符，但在 partial monotonicity 下 2SLS 仍保留因果解释。
+
+## 方法要点
+
+- 多个 IV 下 2SLS 权重取决于 **first-stage 与 reduced form 的符号结构**。
+- 作者强调：不应默认多 IV 2SLS 自动满足 Angrist–Imbens 式 LATE 解释；需检验 partial monotonicity 及相关符号条件。
+
+## 数据来源
+
+| 来源 | 路径 / 工具 |
+|------|-------------|
+| 项目 bib | `bib/literature-test.bib` |
+| PDF 全文（cache） | `literature/cache/mogstad2021a-literature.mmd`（mpx） |
+| Zotero 条目 | `itemKey=EN2FYKQT`，`citationKey=mogstad2021a` |
+
+## Phase 2 验收记录（2026-06-23）
+
+### 流程 D — 语义搜索 + bib 对照
+
+- `zotero_index action:"build"` → 2016 items / 3640 passages indexed
+- `zotero_semantic_search(q="2SLS LATE monotonicity")` → **#1 命中 `EN2FYKQT`**（即 `mogstad2021a`）
+- `list_project_references(bib_path="bib/literature-test.bib")` → 三条 citekey 均在 test bib
+
+### 流程 B+ — 双源阅读
+
+- `get_cached_content("mogstad2021a")` → 成功（36 页 mpx 提取）
+- `bridge_citekey_to_zotero("mogstad2021a")` → **成功**（`backend=local`，`item_key=EN2FYKQT`）
+- `zotero_get_fulltext(item_key=EN2FYKQT, query="partial monotonicity")` → 附件 `7KTCIJRN` 尚无 Zotero 提取全文（`found: false`）；`lastRead` 已更新，索引可能仍在后台
+- **变通**：`zotero_search_items(q="partial monotonicity", qmode=everything)` 可命中 `EN2FYKQT`；正文仍以 cache 为准
+
+### 重启后复验（2026-06-23）
+
+| 检查项 | 结果 |
+|--------|------|
+| literature `bridge_citekey_to_zotero` | 通过（本地 API） |
+| Zoteus 语义搜索 | 通过（#1 `EN2FYKQT`） |
+| 双写 note + 标签 | 仍在（`NZURNCRJ`，`summarized` / `agent-reviewed`） |
+| `zotero_get_fulltext` | 待 Zotero PDF 全文索引完成 |
+
+### 流程 B++ — 双写
+
+- Quarto 笔记：本文件
+- Zotero 子 note：`NZURNCRJ`（已写入摘要 + 指向本 `.qmd`）
+- 标签：`summarized`、`agent-reviewed`（已加于 `EN2FYKQT`）
+- Cloud 同步：note 文本经 Web API 写入，PDF 仍仅本地（符合预期）

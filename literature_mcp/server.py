@@ -31,6 +31,12 @@ from literature_mcp.project_config import (  # noqa: E402
     discover_bib_paths,
     discover_cache_dir,
 )
+from literature_mcp.zotero_bridge import (  # noqa: E402
+    bridge_citekey_to_zotero as _bridge_citekey_impl,
+    compare_with_project_bib,
+    search_zotero_cloud,
+    search_zotero_local,
+)
 
 mcp = FastMCP(
     "Literature MCP",
@@ -568,3 +574,54 @@ def get_cached_content(citekey: str, source_bib: str | None = None) -> dict[str,
         "cache_path": str(cache_file),
         **payload,
     }
+
+
+@mcp.tool()
+def bridge_citekey_to_zotero(
+    citekey: str,
+    bib_path: str | None = None,
+) -> dict[str, Any]:
+    """Map a project citekey to a Zotero itemKey (local API first, Cloud fallback)."""
+    resolved = _resolve(citekey, bib_path)
+    if not resolved.get("success"):
+        return resolved
+    fields = resolved.get("fields") or {}
+    if not isinstance(fields, dict):
+        fields = {}
+    result = _bridge_citekey_impl(fields, citekey)
+    result["source_bib"] = resolved.get("source_bib")
+    return result
+
+
+@mcp.tool()
+def compare_with_zotero_library(
+    query: str,
+    bib_path: str | None = None,
+    limit: int = 10,
+) -> dict[str, Any]:
+    """Search Zotero and cross-reference hits with project bib citekeys (by DOI/title)."""
+    paths = _bib_paths(bib_path)
+    if len(paths) == 1:
+        resolver = BibResolver(paths[0])
+        project_rows = [
+            {**entry.to_dict(), "source_bib": paths[0]}
+            for entry in resolver.search(query)
+        ]
+    else:
+        resolver = MultiBibResolver(paths)
+        project_rows = [
+            {**match.entry.to_dict(), "source_bib": match.source_bib}
+            for match in resolver.search(query)
+        ]
+
+    zotero = search_zotero_local(query, limit=limit)
+    if not zotero.get("success"):
+        zotero = search_zotero_cloud(query, limit=limit)
+    zotero_results = zotero.get("results") if zotero.get("success") else []
+
+    comparison = compare_with_project_bib(query, project_rows, zotero_results)
+    comparison["bib_paths"] = paths
+    comparison["zotero_backend"] = zotero.get("backend") if zotero.get("success") else None
+    if not zotero.get("success"):
+        comparison["zotero_error"] = zotero.get("error")
+    return comparison

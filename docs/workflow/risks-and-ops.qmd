@@ -1,0 +1,97 @@
+---
+title: "风险与运维"
+date: "2026-06-23"
+description: "literature-llm 已知风险、运维检查清单与应对策略"
+---
+
+## 开发状态（截至 Phase 2 验收）
+
+| 模块 | 状态 | 说明 |
+|------|------|------|
+| literature MCP | **10 工具**，生产可用 | 含 `bridge_citekey_to_zotero`、`compare_with_zotero_library` |
+| Zoteus MCP | 外部接入，已验收 | 语义搜索 + Cloud 双写（`mogstad2021a` E2E 通过） |
+| 测试 bib | `bib/literature-test.bib` | `card1993`, `mogstad2021a`, `wanghaiyan2020` |
+| 单元测试 | 7 个模块 | 含 `test_zotero_bridge`（mock，无 live Zotero） |
+| Quarto 文档站 | 可用 | `quarto preview` / `quarto render` |
+
+Phase 2 验收记录见 [`literature/notes/mogstad2021a.qmd`](../../literature/notes/mogstad2021a.qmd)。
+
+---
+
+## 风险矩阵
+
+### 凭证与隐私
+
+| 风险 | 影响 | 应对 |
+|------|------|------|
+| `ZOTERO_API_KEY` 写入 `~/.cursor/mcp.json` | Key 泄露可读写 Zotero 库 | **勿提交** mcp.json；最小权限 Key；泄露后立即在 [Zotero Settings](https://www.zotero.org/settings/keys) 撤销重建 |
+| Mathpix 凭证在 `~/.mpx/config` 或 `.Renviron` | OCR 配额被盗用 | `.Renviron` 已在 `.gitignore`；勿提交 `.Renviron` |
+| `bib/*.bib` 含本地 PDF 绝对路径 | 推送 Git 暴露目录结构 | 团队仓库可取消注释 `.gitignore` 中 `# bib/*.bib`；或仅导出无 `file` 字段的 bib |
+| `literature/notes/` 含 Zotero itemKey、阅读摘要 | 私有内容误提交 | 提交前审查；敏感项目可将 `literature/notes/*.qmd` 加入项目 `.gitignore` |
+| `literature/cache/` 全文提取 | 体积大、可能含 OCR 全文 | 已 gitignore；勿强制入库 |
+
+### 双 MCP 与桥接
+
+| 风险 | 影响 | 应对 |
+|------|------|------|
+| **`literature` 与 `zoteus` 为独立进程** | `bridge_citekey_to_zotero` 在 literature 进程内读 `ZOTERO_API_KEY`；Key 仅配在 zoteus 时 Cloud 回退失败 | 在 **literature** 的 `mcp.json` env 中**同样设置** `ZOTERO_API_KEY`（或依赖 Zotero 本地 API） |
+| 修改 `literature_mcp` 后未重启 MCP | Agent 看不到新工具（如 bridge） | Cursor 中 Reload MCP / 重启 Cursor |
+| `mcp.json` server 名为 `"literature"`，文档有时写 `literature-mcp` | 配置混淆 | 以 `mcp.json` 的 key 为准 |
+| 库内重复条目（如两个 `mogstad2021a`） | 桥接/双写可能指向错误 itemKey | 优先 DOI 精确匹配；验收时用 `zotero_search_items(q="mogstad2021a")` 确认 `citationKey` |
+| Agent 调用 `zotero_delete_items` | 误删文献 | 规则与 Skill 明确 **禁止**；`ZOTEUS_ALLOW_DELETE` 保持默认 `false` |
+
+### Zotero 与 PDF
+
+| 风险 | 影响 | 应对 |
+|------|------|------|
+| Zotero 未运行 / 本地 API 未开 | 本地读全文、高亮失败 | 启动桌面 Zotero；Advanced → Allow other applications… |
+| Cloud **不含 PDF 字节** | 无法经 Cloud 拉 PDF | PDF 永远走 literature MCP（bib `file` + cache） |
+| PDF 本地、全文索引未上 Cloud | `zotero_get_fulltext` 返回空 | 开启 **Sync full-text content** + Rebuild Index；正文仍用 `get_cached_content` |
+| 语义索引 `vectors=0` | 仅 BM25，语义质量下降 | `npm i -g @huggingface/transformers` 后 `zotero_index action:"build"` |
+| 首次 `zotero_index build` 慢 | 大库等待时间长 | 一次性成本；文档化预期 |
+
+### 工具链与环境
+
+| 风险 | 影响 | 应对 |
+|------|------|------|
+| Windows 路径与 BBT `file` 字段 | PDF 找不到 | 设 `ZOTERO_PDF_BASE` 重映射链接附件根目录 |
+| mpx OCR 配额耗尽 | `extract_to_cache` 回退 PyPDF2 | `check_mpx_auth`；优先已有 cache |
+| `uv` 全局 cache 冲突（Windows） | `uv run` 失败 | 设 `UV_CACHE_DIR` 到项目 `.uv-cache`（见 mcp.json 示例） |
+| 无 DOI 条目（如 `wanghaiyan2020`） | citekey 桥接失败 | title + author 模糊搜索；人工确认 itemKey |
+
+---
+
+## 运维检查清单
+
+### 首次 / 换机
+
+- [ ] `uv sync`（仓库根目录）
+- [ ] `mcp.json`：`literature` + 可选 `zoteus`；`LITERATURE_PROJECT_ROOT` 指向目标 Quarto 项目
+- [ ] `ZOTERO_API_KEY` 填入 zoteus（写 note）；**建议** literature 也配置（bridge Cloud 回退）
+- [ ] Mathpix：`mpx login` 或 `mpx_auth sync` → `check_mpx_auth`
+- [ ] Zotero：BBT 导出到 `bib/`；Advanced 本地 API 已开
+- [ ] 可选：`npm i -g @huggingface/transformers`；`zotero_index action:"build"`
+
+### 日常
+
+- [ ] Zotero 运行后再做全库语义 / 高亮读取
+- [ ] 读 PDF 优先 `get_cached_content`，避免重复 OCR
+- [ ] 双写后 Web library 抽查 note 同步（PDF 仍仅本地）
+
+### 发版 / 改代码后
+
+```bash
+cd D:/github-follow/literature-llm
+set UV_CACHE_DIR=D:/github-follow/literature-llm/.uv-cache   # Windows cmd
+# 或 PowerShell: $env:UV_CACHE_DIR='D:/github-follow/literature-llm/.uv-cache'
+uv run python -m unittest discover -s tests -v
+quarto render
+```
+
+---
+
+## 相关文档
+
+- [双 MCP 工作流](dual-mcp.qmd)
+- [MCP 配置](../mcp-setup/configuration.qmd)
+- [Zoteus 接入](../mcp-setup/zoteus.qmd)

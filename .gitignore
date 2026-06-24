@@ -29,4 +29,7 @@ templates/**/literature/cache/**
 # Optional: auto-exported bib from Zotero (uncomment if bib is local-only)
 # bib/*.bib
 
+# Agent notes may contain Zotero itemKeys / reading summaries — review before commit
+# literature/notes/*.qmd
+
 **/*.quarto_ipynb

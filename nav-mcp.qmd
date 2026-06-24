@@ -2,11 +2,11 @@
 title: "MCP 工具"
 ---
 
-## literature-mcp
+## literature MCP
 
-自建 MCP Server，位于 `literature_mcp/`。
+自建 MCP Server（`literature_mcp/`）。在 `~/.cursor/mcp.json` 中 server 名为 **`literature`**。
 
-### 工具列表
+### 工具列表（10）
 
 | 工具 | 说明 |
 |------|------|
@@ -18,15 +18,27 @@ title: "MCP 工具"
 | `extract_to_cache` | PDF→MMD（OCR）→ 扁平 `.tex`（本地）；PyPDF2 兜底 |
 | `convert_cached_to_tex` | 已有 `.mmd` → `.tex`（不重复 OCR） |
 | `get_cached_content` | 读取已缓存全文（多 bib 时可传 `source_bib`） |
+| `bridge_citekey_to_zotero` | citekey → Zotero `itemKey`（本地 API 优先，Cloud 回退） |
+| `compare_with_zotero_library` | Zotero 搜索命中与项目 bib 交叉对照 |
 
-默认加载 `LITERATURE_PROJECT_ROOT` 下 `bib/*.bib` 全部文件；citekey 冲突时返回 `ambiguous: true`。
+默认加载 `LITERATURE_PROJECT_ROOT` 下 `bib/*.bib`；citekey 冲突时返回 `ambiguous: true`。
+
+桥接工具的 Cloud 回退需在 **literature** server 的 env 中配置 `ZOTERO_API_KEY`（与 zoteus 相同 Key 即可）。
 
 ### 文档
 
 - [MCP 配置](docs/mcp-setup/configuration.qmd)
-- [PDF 全文提取](docs/mcp-setup/pdf-extraction.qmd) — 技术栈、缓存工作流与迭代路径
+- [PDF 全文提取](docs/mcp-setup/pdf-extraction.qmd)
+- [双 MCP 工作流](docs/workflow/dual-mcp.qmd)
+- [风险与运维](docs/workflow/risks-and-ops.qmd)
 
-### 可选扩展
+## Zoteus MCP（可选）
 
-- [Zoteus 全库语义搜索](docs/mcp-setup/zoteus.qmd)
-- R 包 `littr`（`R/littr/`）
+全库语义搜索、读 Zotero 高亮/索引、Cloud 笔记双写。与 literature 分工见 [双 MCP 工作流](docs/workflow/dual-mcp.qmd)。
+
+- [Zoteus 接入](docs/mcp-setup/zoteus.qmd)
+- Phase 2 验收示例：[`literature/notes/mogstad2021a.qmd`](literature/notes/mogstad2021a.qmd)
+
+## R 包
+
+- `R/littr/` — R 侧封装 `bib_resolver.py`（`lit_resolve`, `lit_read_pdf` 等）

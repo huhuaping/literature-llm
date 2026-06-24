@@ -26,6 +26,7 @@ literature-llm/
 │   ├── mpx_extractor.py
 │   ├── mpx_auth.py
 │   ├── pdf_extract.py
+│   ├── zotero_bridge.py
 │   ├── __init__.py
 │   └── __main__.py
 ├── docs/
@@ -72,8 +73,18 @@ literature-llm/
 | `convert_cached_to_tex` | Cached `.mmd` → flat `.tex` only (no extra OCR) |
 | `check_mpx_auth` | Verify global Mathpix credentials in `~/.mpx/config` |
 | `get_cached_content` | Read cached extraction (optional `source_bib` for disambiguation) |
+| `bridge_citekey_to_zotero` | Map citekey → Zotero `itemKey` (local API first, Cloud fallback) |
+| `compare_with_zotero_library` | Cross-reference Zotero search hits with project bib |
 
 All tools accept optional `bib_path` to target a single bib file.
+
+### Zoteus MCP (optional, separate server in `~/.cursor/mcp.json`)
+
+Dual MCP for semantic search, Zotero highlights, and Cloud note writeback. See `docs/workflow/dual-mcp.qmd` and `docs/mcp-setup/zoteus.qmd`.
+
+| Variable | Required | Description |
+|---|---|---|
+| `ZOTERO_API_KEY` | For zoteus write; **recommended on literature too** | Cloud API key for note writeback and bridge Cloud fallback; **not in git** |
 
 ### 环境变量
 
@@ -87,8 +98,11 @@ All tools accept optional `bib_path` to target a single bib file.
 | `LITERATURE_PDF_BACKEND` | No | `auto` / `mpx` / `pypdf2` (default `auto`) |
 | `LITERATURE_MPX_COMMAND` | No | Path to `mpx` CLI (default `mpx`) |
 | `LITERATURE_MPX_TIMEOUT` | No | mpx subprocess timeout seconds (default `600`) |
+| `ZOTERO_API_KEY` | No | Optional on **literature** server: enables `bridge_citekey_to_zotero` / `compare_with_zotero_library` Cloud fallback when desktop API is off |
 
 When `LITERATURE_PROJECT_ROOT` is set and `LITERATURE_BIB_PATH` is omitted, MCP searches all `bib/*.bib` files. Tool responses include `source_bib` when multiple bibs are active. Duplicate citekeys return `ambiguous: true`.
+
+**Zoteus-only env** (separate `zoteus` server block): `ZOTEUS_LOCAL`, `ZOTEUS_EMBEDDINGS`, `ZOTEUS_READ_ONLY` — see `docs/mcp-setup/zoteus.qmd`.
 
 ### PDF full-text extraction
 
@@ -98,8 +112,9 @@ When `LITERATURE_PROJECT_ROOT` is set and `LITERATURE_BIB_PATH` is omitted, MCP 
 - **Auth**: one-time `mpx login` or `mpx_auth sync` → `~/.mpx/config` (shared across projects); `check_mpx_auth`
 - **Workflow**: `extract_to_cache` → `get_cached_content`; partial pages → `read_literature(pages=[...])` (PyPDF2)
 - **Cache**: `{project}/literature/cache/` — `{citekey}-literature.{json,mmd,tex}`
-- **Test bib**: `bib/literature-test.bib` (`card1993`, `mogstad2021a`)
+- **Test bib**: `bib/literature-test.bib` (`card1993`, `mogstad2021a`, `wanghaiyan2020`)
 - **Docs**: `docs/mcp-setup/pdf-extraction.qmd`
+- **Ops**: `docs/workflow/risks-and-ops.qmd`
 
 ## Common Commands
 
@@ -110,14 +125,12 @@ uv sync
 # Run MCP server (for Cursor mcp.json)
 uv run python -m literature_mcp
 
-# CLI: resolve a citekey
-uv run python bib_resolver.py resolve angrist2015 --bib D:/path/to/project.bib
+# CLI: resolve a citekey (test bib)
+uv run python bib_resolver.py resolve mogstad2021a --bib bib/literature-test.bib
 
-# CLI: list citekeys
-uv run python bib_resolver.py list --bib D:/path/to/project.bib
-
-# Run tests (bib + multi-bib + mpx)
-uv run python -m unittest tests.test_bib_resolver tests.test_multi_bib tests.test_mpx_auth tests.test_mpx_extractor tests.test_pdf_extract -v
+# Run all unit tests (7 modules)
+powershell -File scripts/run-tests.ps1
+# or: uv run python -m unittest discover -s tests -v
 
 # Sync Mathpix token from .Renviron (one-time)
 uv run python -m literature_mcp.mpx_auth sync
@@ -141,7 +154,7 @@ Drop `.qmd` files into `docs/workflow/` or `docs/mcp-setup/` — they appear aut
 Sys.setenv(LITERATURE_LLM_ROOT = "d:/github-follow/literature-llm")
 install.packages("R/littr", repos = NULL, type = "source")
 library(littr)
-lit_resolve("angrist2015", bib = "d:/github-follow/causality-guide/causality-analysis.bib")
+lit_resolve("mogstad2021a", bib = "bib/literature-test.bib")
 ```
 
 ## Language & Style

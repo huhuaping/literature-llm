@@ -1,0 +1,142 @@
+---
+title: "Agent 双写与 note 同步"
+date: "2026-06-24"
+description: "literature/notes/{citekey}.qmd 与 Zotero 子 note 的工作流、Data sync 与 Cloud 容量"
+---
+
+## Q1：从 `@citekey` 到 `literature/notes/{citekey}.qmd` 以及 Zotero 子 note 的完整流程是什么？
+
+首页 [核心链路](../../index.qmd) 概括了整条链：
+
+```
+Zotero → Better BibTeX → bib/*.bib → @citekey (Quarto)
+                              ↓
+                    literature MCP → PDF / cache 全文
+                              ↓
+                    Zoteus MCP → 语义搜索 / 高亮 / 写 note
+                              ↓
+                    literature/notes/{citekey}.qmd
+```
+
+### 角色分工（重要）
+
+**literature MCP 本身没有「生成 `.qmd`」的工具**；它负责读 bib / PDF / cache 和桥接 Zotero。`.qmd` 由 **Cursor Agent 直接写入项目目录**；Zotero 里的 note 由 **Zoteus MCP 经 Cloud API 写入**。
+
+| 角色 | 做什么 | 落在哪里 |
+|------|--------|----------|
+| **literature MCP** | `resolve_citekey`、`get_cached_content`、可选 `bridge_citekey_to_zotero` | 读项目 bib + 本地 PDF / cache |
+| **Zoteus MCP** | 语义搜索、`zotero_get_fulltext`、**`zotero_create_items` + `zotero_manage_tags`** | Zotero 库（Cloud → 同步到桌面） |
+| **Agent** | 合并阅读结果，**写** `literature/notes/{citekey}.qmd` | Quarto 项目（Git 可跟踪） |
+
+### 前置条件
+
+1. Zotero 条目经 Better BibTeX 导出到 `bib/*.bib`（含 `file` 指向本地 PDF）。
+2. Cursor 配置了 `literature` + `zoteus` MCP；`ZOTERO_API_KEY` 在 `mcp.json`（写 note 必需）。
+3. 桌面 Zotero 运行，且开启本地 API（Advanced → Allow other applications…）。
+
+### 阶段 A — 双源阅读（流程 B+）
+
+用户示例：*阅读 `@mogstad2021a`，更新 `literature/notes/mogstad2021a.qmd`*。
+
+```mermaid
+flowchart TB
+  User["用户 @mogstad2021a"] --> Bib["bib/*.bib"]
+  Bib --> Lit1["literature: resolve_citekey"]
+  Lit1 --> Lit2["literature: get_cached_content"]
+  Lit2 --> Cache["literature/cache/"]
+  Bib --> Z1["zoteus: bridge → itemKey"]
+  Z1 --> Z2["zotero_get_fulltext\n(可选)"]
+  Z1 --> Z3["zotero_semantic_search\n(可选)"]
+  Cache --> Agent["Agent 综合"]
+  Z2 --> Agent
+  Z3 --> Agent
+  Agent --> QMD["写 literature/notes/{citekey}.qmd"]
+```
+
+典型步骤：
+
+1. `get_cached_content("mogstad2021a")` — 正文主来源。
+2. `bridge_citekey_to_zotero("mogstad2021a")` → 得到 `item_key`（如 `EN2FYKQT`）。
+3. 可选 `zotero_get_fulltext(item_key, query="...")` — 补充段落；索引未就绪时可跳过。
+4. Agent 写入结构化 Quarto 笔记（front matter + 核心问题 / 方法要点等）。
+
+`.qmd` **只存在于 Quarto 项目**，不会自动进入 Zotero。
+
+### 阶段 B — 双写 Zotero（流程 B++）
+
+`.qmd` 完成后，Agent 用 Zoteus 做短写回：
+
+```mermaid
+flowchart LR
+  QMD["literature/notes/{citekey}.qmd"] --> Search["zotero_search_items\n或已知 itemKey"]
+  Search --> Create["zotero_create_items\n子 note"]
+  Create --> Tags["zotero_manage_tags"]
+  Create --> Cloud["Zotero Cloud"]
+  Cloud --> Desktop["桌面 Zotero 同步下拉"]
+```
+
+### 双写内容约定
+
+| 位置 | 内容 |
+|------|------|
+| **`literature/notes/{citekey}.qmd`** | 完整结构化分析、方法细节、验收记录 |
+| **Zotero 子 note** | 1–3 句短评 + 指向 `.qmd` 路径 + 阅读状态 |
+
+### 验收示例（`mogstad2021a`）
+
+- Quarto：`literature/notes/mogstad2021a.qmd`
+- Zotero 子 note：`NZURNCRJ`（摘要 + 指向该 `.qmd`）
+- 父条目标签：`summarized`、`agent-reviewed`（加在 `EN2FYKQT` 上）
+
+桌面看到的 note：Zoteus 通过 **Cloud Web API v3** 创建 Cloud 上的 note → 桌面 Zotero **Data sync** 拉取，显示为条目下的 child note。
+
+---
+
+## Q2：已开启 Sync full-text content，是否还要开「Sync notes」？Agent 写的 note 会同步到 Web library 吗？会占 2GB 吗？
+
+### 没有单独的「Sync notes」开关
+
+Zotero 同步分两块（[官方 Sync 文档](https://www.zotero.org/support/sync)）：
+
+| 类型 | 包含什么 | 是否单独勾选 |
+|------|----------|--------------|
+| **Data syncing** | 条目 metadata、**notes**、标签、集合等（**除附件文件外的一切**） | 登录账号 + 开启同步即可；**免费、无容量上限** |
+| **File syncing** | PDF 等附件 | **Sync attachment files**（占 2GB 配额） |
+| | PDF 提取的纯文本索引 | **Sync full-text content**（**不计入**文件配额） |
+
+**Notes 属于 Data syncing**，没有类似 full-text 的第三个复选框。只要 Settings → Sync → Data Syncing 已登录且同步正常，条目下的 note（含 Agent 通过 API 写入的）就会与 Web library 同步。
+
+### Agent 写的 note 是否已经在 Cloud 上？
+
+**是。** 默认双写路径是 `zotero_create_items` → **Cloud API**。Cloud 上先有 note → 桌面再同步显示。因此**不需要**为了「让 Agent note 上 Cloud」再开什么 Sync notes；需要的是 **Data sync 正常** + **`ZOTERO_API_KEY` 有写 note 权限**。
+
+### 会不会导致 2GB 容量问题？
+
+**一般不会。**
+
+| 数据 | 计入 2GB 文件配额？ |
+|------|---------------------|
+| 条目 metadata、**文本 note**、标签 | **否**（Data sync，免费 unlimited） |
+| **Sync full-text content** | **否** |
+| **Sync attachment files**（PDF 文件） | **是** |
+| Note 里**嵌入的图片** | **是**（纯文本 note 无此问题） |
+
+Agent 双写的 Zotero note 通常是几行纯文字 + `.qmd` 路径，体积可忽略。PDF 本地 + 开 full-text + 关 attachment files 的配置与双写 note **不冲突**。
+
+### 验证清单
+
+1. **Data sync**：Sync 面板已登录；[zotero.org/mylibrary](https://www.zotero.org/mylibrary) 能看到同一批条目。
+2. **Full-text**（若用 `zotero_get_fulltext`）：保持 **Sync full-text content** 开启。
+3. **Attachment files**：PDF 仅本地时，关闭 **Sync attachment files**。
+4. **双写验收**：Web library 打开对应条目，应能看到 Agent 子 note 和标签，**仍无 PDF 附件**（符合设计）。
+
+若 Web library 有 metadata 但看不到 Agent note，优先检查：`ZOTERO_API_KEY` 是否含 notes 写权限、双写是否成功（`itemKey` 是否配对）、桌面是否完成 Sync。
+
+---
+
+## 相关链接
+
+- [附件同步、Storage 与群组库](zotero-attachment-sync-and-storage.qmd)
+- [双 MCP 工作流 — 流程 B++](../workflow/dual-mcp.qmd#流程-b-双写cloud-api)
+- [Zoteus 接入 — 双写笔记约定](../mcp-setup/zoteus.qmd#双写笔记约定)
+- [Zotero 全文索引与 Cloud 存储](zotero-fulltext-and-cloud.qmd)

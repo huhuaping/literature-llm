@@ -124,6 +124,8 @@ zotero_fulltext action:"set" item_key:"7KTCIJRN" content:"..." indexed_chars:...
 | Linked 文件搜不到 | Base Directory 或链接路径错误 | Advanced 里重设 Base Directory 并 Rebuild |
 | `precise_pages` 无精确页 | Cloud 无 PDF 字节 | 预期行为；用 cache 或近似 `pageApprox` |
 
+更多原理与配额说明见 [FAQ — Zotero 全文索引与 Cloud 存储](../faq/zotero-fulltext-and-cloud.qmd)；attachment sync 与群组库见 [FAQ — 附件同步、Storage 与群组库](../faq/zotero-attachment-sync-and-storage.qmd)。
+
 ## 安装
 
 ```bash

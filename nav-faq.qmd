@@ -1,0 +1,27 @@
+---
+title: "常见问题"
+description: "Zotero 同步、Cloud 容量与 Agent 双写工作流 FAQ"
+---
+
+## 概述
+
+本栏目整理使用 **literature MCP + Zoteus** 双 MCP 工作流时的常见疑问，涵盖：
+
+- Zotero Cloud 全文索引与本地 PDF 的关系
+- Cloud 存储配额（2GB）与各类同步选项
+- Web library Attachments、attachment sync 与群组库
+- `literature/notes/{citekey}.qmd` 与 Zotero 子 note 的双写流程
+
+## 文档列表
+
+| 主题 | 说明 |
+|------|------|
+| [Zotero 全文索引与 Cloud 存储](docs/faq/zotero-fulltext-and-cloud.qmd) | `zotero_get_fulltext` 原理、纯文本体积、是否需要手动提取 |
+| [附件同步、Storage 与群组库](docs/faq/zotero-attachment-sync-and-storage.qmd) | Attachments 元数据 vs PDF 文件、Sync attachment files、Collection 与 Group |
+| [Agent 双写与 note 同步](docs/faq/agent-dual-write.qmd) | `.qmd` 生成流程、Data sync 与 note、Web library 可见性 |
+
+## 相关文档
+
+- [双 MCP 工作流](docs/workflow/dual-mcp.qmd)
+- [Zoteus 接入](docs/mcp-setup/zoteus.qmd)
+- [风险与运维](docs/workflow/risks-and-ops.qmd)

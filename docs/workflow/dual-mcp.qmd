@@ -97,7 +97,9 @@ Phase 2 验收固定使用 [`bib/literature-test.bib`](../../bib/literature-test
 3. `zoteus` → `zotero_create_items` 子 note（1–3 句 + Quarto 路径）
 4. `zoteus` → `zotero_manage_tags`（如 `summarized`、`agent-reviewed`）
 
-**禁止**：Agent 调用 `zotero_delete_items`。
+**禁止** Agent 调用 `zotero_delete_items`。
+
+流程细节见 [FAQ — Agent 双写与 note 同步](../faq/agent-dual-write.qmd)。
 
 ## 工具选择速查
 
@@ -112,6 +114,7 @@ Phase 2 验收固定使用 [`bib/literature-test.bib`](../../bib/literature-test
 
 ## 相关文档
 
+- [常见问题 — Agent 双写](../faq/agent-dual-write.qmd)
 - [风险与运维](risks-and-ops.qmd)
 - [Zoteus 接入](../mcp-setup/zoteus.qmd)
 - [MCP 配置](../mcp-setup/configuration.qmd)

@@ -23,6 +23,7 @@ website:
         text: 首页|Home
       - sidebar:workflow
       - sidebar:mcp
+      - sidebar:faq
       - sidebar:plugins
       - sidebar:templates
     right:
@@ -54,6 +55,15 @@ website:
         - section: "配置|Setup"
           contents:
             - docs/mcp-setup
+    - id: faq
+      title: "常见问题|FAQ"
+      style: docked
+      collapse-level: 2
+      contents:
+        - nav-faq.qmd
+        - section: "文档|Docs"
+          contents:
+            - docs/faq
     - id: plugins
       title: "Zotero 插件|Plugins"
       style: docked

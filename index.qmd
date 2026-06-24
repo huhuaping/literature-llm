@@ -7,7 +7,7 @@ description: "Cursor IDE + Zotero + Quarto 文献知识管理与应用"
 
 本仓库是 **Cursor Agent + Zotero（本地 PDF）+ Quarto project** 文献工作流的工具与文档中心：
 
-1. **Quarto 文档站** — 工作流、MCP 配置、风险与运维
+1. **Quarto 文档站** — 工作流、MCP 配置、常见问题、风险与运维
 2. **literature MCP** — citekey → PDF / cache（10 工具，含 Zotero 桥接）
 3. **Zoteus MCP（可选）** — 全库语义搜索、Zotero 笔记双写
 4. **项目模板** — `templates/quarto-academic-project/`
@@ -30,14 +30,99 @@ Cloud 同步 metadata 与笔记；**PDF 仅本地**，经 bib `file` 字段读�
 
 ### 1. 在 Quarto 项目中接入
 
-从 `templates/quarto-academic-project/` 复制 `literature/`、将 `AGENTS.template.md` 重命名为 `AGENTS.md`，并复制 `.cursor/rules/`。在 Zotero 中导出 Collection 到 `bib/`（Better BibTeX，Keep updated）。
+从 [`templates/quarto-academic-project/`](templates/quarto-academic-project/) 复制以下内容到**你的 Quarto 项目根目录**：
+
+| 复制项 | 说明 |
+|--------|------|
+| `literature/` | 含 `cache/`（PDF 提取缓存）与 `notes/`（Agent 结构化笔记） |
+| `AGENTS.template.md` → `AGENTS.md` | 填入项目路径；Agent 读此文件了解工作流 |
+| `.cursor/rules/` | Cursor 规则，区分 literature / zoteus 分工 |
+
+在 Zotero 中将 Collection **Better BibTeX 导出**到 `bib/`（勾选 **Keep updated**）。条目需含 `file` 字段指向**本地 PDF**（链接附件或 stored 均可）。**勿手改** `bib/` 内文件——在 Zotero 改 metadata 后重新导出即可。
+
+本仓库自带测试夹具 [`bib/literature-test.bib`](bib/literature-test.bib)（`mogstad2021a`、`card1993`、`wanghaiyan2020`），可先在本仓库根目录跑通再迁到你的项目。
 
 ### 2. 配置 Cursor MCP
 
-在 `~/.cursor/mcp.json` 注册 **`literature`**（及可选 **`zoteus`**），设置 `LITERATURE_PROJECT_ROOT`。详见 [MCP 配置](docs/mcp-setup/configuration.qmd)。
+在 `~/.cursor/mcp.json` 注册 **`literature`**（必读 PDF / cache）与 **`zoteus`**（语义搜索 / 高亮 / Cloud 双写），并将 `LITERATURE_PROJECT_ROOT` 指向目标 Quarto 项目根。完整示例见 [MCP 配置](docs/mcp-setup/configuration.qmd) 与 [Zoteus 接入](docs/mcp-setup/zoteus.qmd)。
 
-### 3. 使用 Agent（test bib 示例）
+**首次运行前检查清单：**
 
-> 阅读 `@mogstad2021a`：用 cache 全文与 Zotero 语义结果，更新 `literature/notes/mogstad2021a.qmd`，并在 Zotero 写一句短评。
+- [ ] 本仓库已 `uv sync`；修改 MCP 代码或 `mcp.json` 后在 Cursor **Reload MCP**
+- [ ] 桌面 **Zotero 已启动**；Settings → Advanced → **Allow other applications to communicate with Zotero**
+- [ ] Mathpix：`mpx login` 或 `check_mpx_auth` 通过（首次 `extract_to_cache` 需要）
+- [ ] Zoteus：`ZOTERO_API_KEY` 已配置且含 **library + notes 写**权限；**建议 literature 与 zoteus 使用同一 Key**（bridge Cloud 回退）
+- [ ] 首次全库语义搜索前：`zotero_index action:"build"`（大库需等待；可选 `npm i -g @huggingface/transformers` 提升语义质量）
 
-验收记录见 [风险与运维](docs/workflow/risks-and-ops.qmd) 与 [双 MCP 工作流](docs/workflow/dual-mcp.qmd)。
+### 3. 在 Agent 中使用双 MCP
+
+Agent 根据你的自然语言指令自动选用 MCP；你只需在对话里写清 **citekey** 与 **期望产出**。分工速查：
+
+| 任务 | MCP | 典型工具 |
+|------|-----|----------|
+| 解析 `@citekey`、读 PDF / cache | **literature** | `resolve_citekey`、`get_cached_content` |
+| 项目 bib 内搜索 | **literature** | `search_bib`、`list_project_references` |
+| 全库语义搜索 | **zoteus** | `zotero_semantic_search` |
+| 读 Zotero 高亮 / 索引全文 | **zoteus** | `bridge_citekey_to_zotero` → `zotero_get_fulltext` |
+| 写结构化阅读笔记 | **Agent** | 直接写 `literature/notes/{citekey}.qmd` |
+| 写 Zotero 短评 / 标签 | **zoteus** | `zotero_create_items`、`zotero_manage_tags` |
+
+**可直接粘贴的 Agent 提示范例**（基于 test bib，由简到繁）：
+
+**A — 仅 literature（验证 bib + PDF）：**
+
+> 用 literature MCP 解析 `@mogstad2021a`，列出 PDF 路径；若无 cache 则 `extract_to_cache`，并摘要第 1–2 页要点。
+
+**B+ — 双源阅读（推荐入门）：**
+
+> 阅读 `@mogstad2021a`：优先 `get_cached_content` 读 cache 全文；用 zoteus 桥接到 Zotero 条目，可选检索 "partial monotonicity"；更新 `literature/notes/mogstad2021a.qmd`（含 Quarto front matter）。
+
+**D — 语义搜索 + bib 对照：**
+
+> 在 Zotero 全库语义搜索 "2SLS LATE monotonicity"，确认是否命中 `mogstad2021a`；再对照 `bib/literature-test.bib` 里三条 citekey 是否都在项目中。
+
+**B++ — 双写（需 zoteus + API Key）：**
+
+> 在完成 `literature/notes/mogstad2021a.qmd` 后，于 Zotero 父条目下创建 1–3 句短评子 note（含 `.qmd` 路径），并添加标签 `summarized`、`agent-reviewed`。
+
+Agent 内部典型调用链见 [双 MCP 工作流](docs/workflow/dual-mcp.qmd)；Phase 2 完整验收记录见 [`literature/notes/mogstad2021a.qmd`](literature/notes/mogstad2021a.qmd)。
+
+### 4. 在项目目录中确认产物
+
+跑完上述范例后，在 **`LITERATURE_PROJECT_ROOT` 所指目录**检查：
+
+| 路径 | 成功标志 |
+|------|----------|
+| `bib/*.bib` | 含目标 citekey；`file = {...}` 指向存在的本地 PDF |
+| `literature/cache/{citekey}-literature.json` | 元数据 sidecar（提取时间、页数、backend） |
+| `literature/cache/{citekey}-literature.mmd` | mpx OCR 全文（或 PyPDF2 回退文本） |
+| `literature/cache/{citekey}-literature.tex` | 可选；由 MMD 本地转换的扁平 TeX |
+| `literature/notes/{citekey}.qmd` | Agent 写的结构化笔记；含 `title`、`date`、`citekey` 等 front matter |
+
+`cache/` 与 `notes/` 默认已在 `.gitignore`——提交前自行决定是否纳入版本控制。CLI 快速验证：`uv run python bib_resolver.py resolve mogstad2021a --bib bib/literature-test.bib`。
+
+### 5. 在 Zotero 桌面端与 Web library 中确认
+
+PDF **仅存本地**，Cloud 上**看不到 PDF 附件**——这是设计如此，读 PDF 永远走 literature MCP。
+
+| 检查项 | 桌面 Zotero | [Web library](https://www.zotero.org/mylibrary) |
+|--------|-------------|--------------------------------------------------|
+| 条目 metadata | 与 bib 一致 | ✓ 同步（Data sync） |
+| PDF 附件 | ✓ 本地打开阅读 | ✗ 无 PDF 文件 |
+| Agent 子 note（双写后） | 父条目下 child note | ✓ 同步（纯文本，不占 2GB 文件配额） |
+| 标签如 `summarized` | ✓ | ✓ |
+| 全文索引（`zotero_get_fulltext`） | 本地提取 | 需开启 **Sync full-text content** 后可见索引 |
+
+**桌面端：** 打开 `mogstad2021a` 条目 → 确认 PDF 可开、双写后出现子 note 与新标签 → 右下角 Sync 无报错。
+
+**Web library：** 搜索同一 citekey 或 DOI → 应看到 metadata、标签与子 note 文本 → **仍无 PDF**。若 Web 有 metadata 但缺 Agent note，见 [FAQ — Agent 双写](docs/faq/agent-dual-write.qmd) 的验证清单（API Key 权限、`itemKey` 配对、Data sync）。
+
+### 6. 新手提示
+
+- **先读本仓库再迁项目**：用 `literature-test.bib` 三条 citekey 跑通 B+ / B++，再改 `LITERATURE_PROJECT_ROOT` 指向你的 Quarto 项目。
+- **@citekey 写在对话里即可**：不必手动调用 MCP；`.cursor/rules/` 与 `AGENTS.md` 会引导 Agent 选对工具。
+- **读全文优先 cache**：已有 `{citekey}-literature.mmd` 时让 Agent 用 `get_cached_content`，避免重复消耗 mpx OCR 配额。
+- **无 DOI 条目**（如 `wanghaiyan2020`）：citekey 桥接可能需 title + author 模糊搜索，必要时人工确认 `itemKey`。
+- **禁止 Agent 删除文献**：规则中明确不得调用 `zotero_delete_items`。
+
+更多细节：[风险与运维](docs/workflow/risks-and-ops.qmd) · [双 MCP 工作流](docs/workflow/dual-mcp.qmd) · [常见问题](nav-faq.qmd)（Cloud 全文、附件同步、双写 note）

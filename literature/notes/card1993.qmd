@@ -1,0 +1,52 @@
+---
+title: "Using Geographic Variation in College Proximity to Estimate the Return to Schooling"
+date: "2026-06-24"
+description: "Card (1993) — 以大学邻近性为 IV 估计教育回报率，NLS Young Men 队列"
+citekey: card1993
+doi: "10.3386/w4483"
+zotero_item_key: VDW78YKN
+---
+
+## 核心问题
+
+教育年限并非随机分配，OLS 估计的教育回报率可能因选择偏差而偏高或偏低。Card (1993) 探讨能否以**童年居住地是否邻近四年制大学**作为 schooling 的外生变异来源，用 IV 识别教育对收入的因果效应。
+
+## 主要贡献
+
+1. **识别策略**：将 college proximity 作为 completed schooling 的工具变量；并进一步用「邻近大学 × 低父母教育」交互项作过度识别检验，允许 reduced form 中保留 proximity 直接效应。
+2. **实证发现**：NLS Young Men 队列中，邻近大学者教育年限约多 0.32–0.38 年、收入约高 4.2–4.8%；效应集中于父母教育程度较低、否则可能早退学的男性。
+3. **回报估计**：IV 估计年教育回报率约 **10–14%**（Table 3 点估计 0.12–0.14），显著高于 OLS（约 **7.3%**），相对差距约 25–60%。
+
+## 方法要点
+
+- **数据**：NLS Young Men Cohort（1966–1981），按 county 定义 local labor market 与四年制大学邻近性。
+- **估计结构**：Table 3 报告 reduced form（schooling / earnings）及 IV = reduced-form 系数之比；Panel B 另以 age 工具化 experience。
+- **异质性**：proximity 对 schooling 的影响随家庭背景而异，支持「资金约束导致低收入家庭子女 schooling 投资不足」的简单经济模型。
+- **排除限制讨论**：若 proximity 仅通过 education 影响收入，则交互 IV 应与单一 proximity IV 给出相近估计；结果未拒绝该假设。
+
+## 与后续文献的关系
+
+与 Angrist & Krueger (1991)、Kane & Rouse (1993)、Butcher & Case (1993) 等同期的 IV 教育回报文献一致：多份研究 IV 估计高于 OLS，挑战「截面教育溢价必然高估因果回报」的普遍看法。
+
+## 数据来源
+
+| 来源 | 路径 / 工具 |
+|------|-------------|
+| 项目 bib | `bib/literature-test.bib` |
+| PDF | `D:\zotero-store\storage\T446BZUX\Card - 1993 - ...pdf` |
+| 全文（cache） | `literature/cache/card1993-literature.mmd`（mpx OCR） |
+| Zotero 条目 | `itemKey=VDW78YKN`，`citationKey=card1993`，附件 `T446BZUX` |
+
+## 阅读记录（2026-06-24）
+
+### 双源阅读
+
+- `get_cached_content("card1993")` → 成功（cache 已存在）
+- `bridge_citekey_to_zotero("card1993")` → **成功**（`backend=local`，`item_key=VDW78YKN`）
+- `zotero_get_fulltext(item_key=VDW78YKN, query="college proximity")` → 附件尚无 Zotero 提取全文；正文以 cache 为准
+
+### 流程 B++ — 双写
+
+- Quarto 笔记：本文件
+- Zotero 子 note：`4ICHKC5X`（短评 + 指向本 `.qmd`）
+- 标签：`summarized`、`agent-reviewed`（已加于 `VDW78YKN`）

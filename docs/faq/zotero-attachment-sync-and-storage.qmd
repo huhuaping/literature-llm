@@ -1,0 +1,183 @@
+---
+title: "附件同步、Storage 配额与群组库"
+date: "2026-06-24"
+description: "Web library Attachments 是元数据还是 PDF 文件、Sync attachment files 如何配置、Collection 与 Group 的区别"
+---
+
+## Q1：Web library 右侧 Attachments 里显示的 PDF，是文件本身还是元信息？
+
+**两者都可能「看起来像在」，要区分「附件记录」和「PDF 字节是否在 Cloud」。**
+
+### 附件记录（元数据）— 几乎总是会有
+
+随 **Data syncing** 上传到 Cloud 的包括：
+
+- 附件子条目是否存在  
+- 文件名、类型（PDF）、与父条目的关联  
+- 链接模式（stored / linked）等库结构信息  
+
+因此 Web library 的 **Attachments** 侧栏里常会显示「1 attachment」和 PDF 文件名——**这不等于 PDF 文件已上 Cloud**。
+
+### PDF 文件字节 — 仅当开启文件同步时才有
+
+只有勾选 **Sync attachment files in My Library** 且该附件已成功同步后，PDF **源文件**才会存入 **Zotero Storage**，此时 Web 上通常会出现 **Open → Download**，且能下载到完整 PDF。
+
+| 现象 | 含义 |
+|------|------|
+| Attachments 列出 PDF 文件名 | 至少有附件**元数据**（Data sync） |
+| 能 Open / Download 完整 PDF | PDF **文件**已在 Cloud（attachment sync） |
+| 只有列表、打不开或无法下载 | 多为**仅元数据**，真实文件在桌面本地 |
+
+### 与本项目的关系
+
+- **literature MCP** 读 PDF：走 bib `file` → 本地路径 / `literature/cache/`，**不依赖** Web Download。  
+- **`zotero_get_fulltext`**：读 Cloud 上的**全文纯文本索引**（Sync full-text content），**不是** Attachments 里那份可下载的 PDF。  
+- 文档推荐配置下「Cloud 无 PDF 文件」指的是 **关闭 attachment sync 后 Cloud 不再存 PDF 字节**；不是说 Attachments 侧栏一定空白。
+
+---
+
+## Q2：Web 能下载 PDF，且 Storage 显示约 1 GB 已用，说明什么？
+
+若你在 Web library 中对某篇文献（如 `mogstad2021a`）点击 **Download** 能拿到完整 PDF，同时 [Storage settings](https://www.zotero.org/settings/storage) 显示例如：
+
+```
+My Library — 1048.5 MB（约 52.4% of 2 GB）
+```
+
+则可以确认：
+
+1. **该 PDF 文件字节已上传至 Zotero Storage**（历史上 **Sync attachment files** 为开启状态）。  
+2. **约 1 GB 用量来自附件文件**（PDF、网页快照等），计入 **2 GB 文件配额**。  
+3. 这与 **Sync full-text content**（全文纯文本索引，**不计入**该配额）是**独立**的两项。  
+4. 桌面 bib 中的本地路径（如 `D:\zotero-store\storage\7KTCIJRN\...`）与 Cloud 副本**可以同时存在**——本地一份、Cloud 一份。
+
+---
+
+## Q3：是否应关闭 Sync attachment files？推荐配置是什么？
+
+### 针对本仓库 dual MCP 工作流 — 建议关闭
+
+在 **Edit → Settings → Sync → File Syncing** 中：
+
+| 选项 | 建议 | 说明 |
+|------|------|------|
+| **Sync attachment files in My Library** | **关闭** | PDF 留本地；Agent 经 literature MCP 读取；避免 2 GB 被撑满 |
+| **Sync attachment files in group libraries** | **不用群组库则关闭** | 见 Q4–Q5 |
+| **Sync full-text content** | **保持开启** | 供 Web/API/`zotero_get_fulltext`；几乎不占文件配额 |
+| **Data syncing**（登录 + 自动同步） | **保持** | metadata、note、标签、附件元数据 |
+
+项目文档中的推荐配置（[Zoteus 接入](../mcp-setup/zoteus.qmd#zotero-同步模型)）：
+
+- 关闭 **Sync attachment files in My Library**  
+- **保持** **Sync full-text content**  
+- PDF 在 `storage/` 或 linked 目录；桌面索引后纯文本上 Cloud  
+
+### 关闭 My Library attachment sync 后仍可用的能力
+
+| 能力 | 状态 |
+|------|------|
+| 桌面打开本地 PDF | ✅ |
+| literature MCP / `get_cached_content` | ✅ |
+| Web library 条目、note、标签 | ✅ |
+| `zotero_get_fulltext`（需 full-text sync） | ✅ |
+| Web library **新文献** Download PDF | ❌ 新 PDF 不再上 Cloud |
+| Storage 配额停止增长（新附件） | ✅ |
+
+### 关闭后需注意
+
+1. **不会自动释放**已占用的 Cloud 空间（如 ~1 GB）；需在确认本地 PDF 完好后再考虑 [Storage settings](https://www.zotero.org/settings/storage) 清理 Cloud 副本。  
+2. 历史上已同步的 PDF 在 purge 前，Web 仍可能能下载旧文件。  
+3. 多机协若没有统一本地 PDF 目录，关 sync 后第二台电脑无法靠 Cloud 拉 PDF，需自备同步方案（linked 目录、网盘等）。
+
+### 何时可保留 attachment sync 开着
+
+- 经常在无桌面 Zotero 的设备上用 Web **读 PDF**  
+- 把 Zotero Storage 当作 PDF 云备份（官方更推荐本地备份 + metadata sync）  
+- 库小、配额充足且不在意与工作流文档不一致  
+
+---
+
+## Q4：群组库（Group Library）在文献管理中的作用是什么？
+
+**个人库（My Library）**：私有，条目与 PDF 默认仅自己使用。
+
+**群组库（Group Library）**：Zotero 提供的**共享文献库**，用于协作，例如课题组共用文献、合著项目、课程读书清单等。权限可为 Private / Public 等；群 PDF 若同步，通常占**群主**（或群组）的 Storage。
+
+与个人库关系：
+
+- 左栏 **My Library** 与 **Group 名称** 并列，是两套库  
+- 条目可在两者间复制/拖拽，**不会自动合并**  
+- 本仓库 `bib/literature-test.bib` 一般来自 **My Library 的 Collection 导出**，不是群组库（除非刻意从群组导出）
+
+对本项目：**群组库是可选协作层**，不是 literature + Zoteus dual MCP 的必需组件。
+
+---
+
+## Q5：如何确认是否用到了群组库？
+
+| 检查方式 | 未使用群组 | 正在使用群组 |
+|----------|------------|--------------|
+| 桌面左栏 My Library **下方** | 无其他库名 | 有 Group 名称（与 My Library 平级） |
+| **File → Manage Groups…** | 无已加入的群 | 有 Member / Owner 的群 |
+| [zotero.org/groups](https://www.zotero.org/groups) | 无所属群组 | 有群组且可能有文献 |
+| Web library 库切换 | 仅 My Library | 可切换到 Group |
+
+### Collection ≠ Group Library
+
+| | **Collection** | **Group Library** |
+|--|----------------|-------------------|
+| 位置 | My Library **内**的子文件夹（如 `literature-test`） | 与 My Library **平级**的共享库 |
+| 协作 | 否 | 是 |
+| 典型用途 | 个人分类、BBT 导出范围 | 多人共享文献 |
+
+**`literature-test` 在 My Library 下 → 是 Collection，不是群组库。**
+
+### 关闭 group attachment sync 的影响
+
+该选项**只影响群组库附件**是否上 Cloud，**不影响 My Library**。
+
+| 情况 | 影响 |
+|------|------|
+| 无群组 / 群组为空（如仅空的 `myself`） | ** practically 无影响**，可与个人库一并关闭 attachment sync |
+| 群组协作且成员靠 Web 看群 PDF | 新群 PDF 不再上 Cloud；桌面本地仍有文件时可本地读 |
+
+---
+
+## Q6：典型个人配置示例（Collection + 空群组）
+
+以下配置与本项目工作流一致，可作为对照：
+
+```
+My Library
+  └── Collections: literature-test, …     ← 个人分类，BBT 导出源
+
+Group libraries
+  └── myself（空）                        ← 无条目、无 PDF，可忽略
+
+Sync 设置
+  ❌ Sync attachment files in My Library
+  ❌ Sync attachment files in group libraries
+  ✅ Sync full-text content
+  ✅ Data syncing（登录 + 自动同步）
+```
+
+Storage 中已有的 ~1 GB 用量来自 **My Library 历史上传的附件**；空群组 `myself` 不贡献用量。关闭 attachment sync 后，新 PDF 不再增加配额；旧 Cloud 副本需单独决定是否 purge。
+
+---
+
+## 简要对照
+
+| 问题 | 答案 |
+|------|------|
+| Attachments 里的 PDF 是文件吗？ | 列表必有元数据；**能 Download** = 文件已在 Cloud |
+| 1 GB Storage 是什么？ | 附件文件（PDF 等）占用 **2 GB 配额**，不是 full-text |
+| 是否关 attachment sync？ | **本工作流建议关** My Library（及无用的 group）；**保留** full-text sync |
+| literature-test 是群组吗？ | **否**，是 My Library 下的 **Collection** |
+| 空的 Group `myself`？ | 可忽略；关 group attachment sync **无实际影响** |
+
+## 相关链接
+
+- [Zotero 全文索引与 Cloud 存储](zotero-fulltext-and-cloud.qmd)
+- [Agent 双写与 note 同步](agent-dual-write.qmd)
+- [Zoteus 接入 — 推荐配置](../mcp-setup/zoteus.qmd#条目与-pdf-分离保存时如何用好-zotero_get_fulltext)
+- [Zotero Sync 官方文档](https://www.zotero.org/support/sync)

@@ -1,0 +1,107 @@
+---
+title: "Zotero 全文索引与 Cloud 存储"
+date: "2026-06-24"
+description: "Cloud 全文纯文本从何而来、是否占 2GB 配额、工作流中是否要手动提取"
+---
+
+## Q1：Cloud Web library 上的「全文纯文本」是怎么获得的？
+
+**不是** Web library 在云端打开 PDF 再解析出来的；**是桌面 Zotero 先在本地建好索引，再通过同步上传的纯文本**。
+
+### 流程概览
+
+```mermaid
+flowchart LR
+  PDF["本地 PDF\n(stored / linked)"] --> Index["桌面 Zotero\nFull-Text Index"]
+  Index --> Local["本地全文索引库"]
+  Local -->|"Sync full-text content 开启"| Cloud["Zotero Cloud\n全文纯文本缓存"]
+  Cloud --> API["Web API getFullText"]
+  API --> Zoteus["zotero_get_fulltext"]
+```
+
+### 三步机制
+
+1. **本地提取**：桌面 Zotero 对 PDF/HTML 等附件做全文索引（Edit → Settings → Search → Full-Text Index）。PDF 在 `storage/` 或 linked 目录里、且能被 Zotero 打开时，会自动或在你打开 / 重建索引时提取**可搜索的纯文本**（内置 PDF 文本层，不是 Mathpix OCR）。
+2. **上传到 Cloud**：在 Edit → Settings → Sync 里勾选 **Sync full-text content** 后，这些纯文本索引会随同步上传到 Zotero 服务器，供 [zotero.org 全文搜索](https://forums.zotero.org/discussion/33126) 与 **Web API** 使用。
+3. **Zoteus 读取**：`zotero_get_fulltext` 通过 Cloud API 的 `getFullText` 读取**已同步上去的那份纯文本**，不会去读本地 `D:\zotero-store\...` 路径。
+
+因此文档中「Cloud Web library **不含 PDF 文件**」与「`zotero_get_fulltext` 读的是 **Cloud 上缓存的全文纯文本**」是一体的：**Cloud 有「字」，没有「PDF 文件本身」**；「字」来自桌面端索引 + 同步。
+
+详见 [Zoteus 接入 — 条目与 PDF 分离保存](../mcp-setup/zoteus.qmd#条目与-pdf-分离保存时如何用好-zotero_get_fulltext)。
+
+---
+
+## Q2：桌面提取的纯文本会不会很多？会不会占满 2GB Cloud？
+
+**一般不会成为配额问题。**
+
+### 体积量级（与 PDF 对比）
+
+一篇约 20 页的英文论文，提取出的纯文本通常是 **几万到十几万字符**，折算大约 **几十 KB～一两百 KB**（视排版、公式、图表多少而定）。同一篇 PDF 文件本身往往是 **1～5 MB 甚至更大**。纯文本比 PDF **小一个数量级以上**。
+
+### 是否计入 2GB「Zotero Storage」配额
+
+**Sync full-text content 同步的全文索引，不计入 Zotero 文件存储配额。** Zotero 官方在论坛中多次说明：full-text content syncing **does not affect your storage quota**（参见 [讨论 #87680](https://forums.zotero.org/discussion/87680)、[#87400](https://forums.zotero.org/discussion/87400)）。
+
+| 选项 | 占 2GB 配额？ | 作用 |
+|------|----------------|------|
+| **Sync attachment files** | **是**（主要消耗） | PDF **文件**上 Cloud |
+| **Sync full-text content** | **否** | 只同步提取出的纯文本，供 Web/API 搜索 |
+
+**推荐配置（PDF 本地、条目上 Cloud）：**
+
+- 关闭 **Sync attachment files in My Library**
+- **保持开启** **Sync full-text content**
+
+2GB 主要留给「你若选择把部分 PDF 上云」或群组库附件，而不是被全文索引拖垮。本地磁盘上 Zotero 还会有一份全文索引（在 profile 里），那是**本机**占用，与 Cloud 2GB 是另一回事。
+
+---
+
+## Q3：当前工作流里是否需要手动做 PDF 纯文本提取？
+
+**分两条路径，不要混为一谈。**
+
+### A. Zotero 全文索引（供 `zotero_get_fulltext` 使用）
+
+**通常不需要逐篇手工提取**，但需要**一次性 / 偶尔**的配置与等待：
+
+1. 确认 PDF 在桌面 Zotero 里可打开（stored 或 linked + Base Directory）。
+2. Edit → Settings → **Search** → Full-Text Index：未关闭 PDF 索引；必要时 **Rebuild Index…**。
+3. Edit → Settings → **Sync**：勾选 **Sync full-text content**，然后 Sync，等同步完成。
+4. 用 `zotero_fulltext action:"get"` 验证 `found: true` 后再用 `zotero_get_fulltext`。
+
+这是**自动后台索引 + 同步**，不是每读一篇就手 copy 全文。扫描版 / 加密 PDF 可能索引失败，文档建议 OCR 后重挂，或改走 literature-mcp。
+
+**只有**在长期关闭 full-text sync 时，才考虑备选：`extract_to_cache` 之后用 `zotero_fulltext action:"set"` **手动推一篇**——适合单篇补录，不适合整库维护。
+
+### B. literature-mcp cache（供 `get_cached_content` 使用）
+
+这是 **Quarto 项目侧**的 PDF→MMD/TeX 缓存（Mathpix / PyPDF2），路径是 `literature/cache/`，**与 Zotero Cloud 全文索引无关**。
+
+| 需求 | 工具 | 是否要手动 |
+|------|------|------------|
+| 读项目 PDF 全文 / 写 Quarto note | `get_cached_content` / `extract_to_cache` | 首次无 cache 时 Agent 会触发提取 |
+| 库内语义搜论文 | `zotero_semantic_search` | 首次 `zotero_index build`；不依赖 PDF 全文 |
+| 段落 grounding / 与 Zotero 高亮对齐 | `zotero_get_fulltext` | 依赖 Zotero 索引 + sync；一般**不需**手推全文 |
+| 写 Zotero 短评 / 标签 | Zoteus Cloud write | 与全文无关 |
+
+在 **PDF 分离存储** 下，Agent 读 `@citekey` 的**主路径始终是 literature** `get_cached_content`；`zotero_get_fulltext` 是**增强项**，索引未就绪时仍可用 cache 完成 Quarto 笔记。
+
+验收示例见 [`literature/notes/mogstad2021a.qmd`](../../literature/notes/mogstad2021a.qmd)（`zotero_get_fulltext` 曾 `found: false`，但 cache 阅读不受影响）。
+
+---
+
+## 简要对照
+
+| 问题 | 答案 |
+|------|------|
+| Cloud 全文从哪来？ | 桌面 Zotero 索引 PDF → 开启 Sync full-text content → 纯文本上 Cloud → API / `zotero_get_fulltext` 读取 |
+| 20 页论文会不会占爆 2GB？ | 单篇纯文本很小；且 **full-text sync 不计入文件存储配额** |
+| 要不要手动提取？ | **Zotero 路径**：配置 + Rebuild + 开 sync 即可；**literature 路径**：用 cache/OCR，与 Zotero 全文分开 |
+
+## 相关链接
+
+- [附件同步、Storage 与群组库](zotero-attachment-sync-and-storage.qmd)
+- [Zoteus 接入 — Zotero 同步模型](../mcp-setup/zoteus.qmd#zotero-同步模型)
+- [双 MCP 工作流 — 流程 B+](../workflow/dual-mcp.qmd#流程-b--双源阅读)
+- [PDF 全文提取](../mcp-setup/pdf-extraction.qmd)

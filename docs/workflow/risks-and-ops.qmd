@@ -4,17 +4,18 @@ date: "2026-06-23"
 description: "literature-llm 已知风险、运维检查清单与应对策略"
 ---
 
-## 开发状态（截至 Phase 2 验收）
+## 开发状态（截至工厂递送）
 
 | 模块 | 状态 | 说明 |
 |------|------|------|
-| literature MCP | **10 工具**，生产可用 | 含 `bridge_citekey_to_zotero`、`compare_with_zotero_library` |
-| Zoteus MCP | 外部接入，已验收 | 语义搜索 + Cloud 双写（`mogstad2021a` E2E 通过） |
+| literature MCP | **17+ 工具** | 含递送路由、未读队列、HTML/TeX ingest |
+| Zoteus MCP | 外部接入 | 语义搜索 + 笔记双写（Z10 本地写优先） |
+| 递送路由 | `literature/targets.yml` | 主题 → 科研 Quarto 项目 |
 | 测试 bib | `bib/literature-test.bib` | `card1993`, `mogstad2021a`, `wanghaiyan2020` |
-| 单元测试 | 7 个模块 | 含 `test_zotero_bridge`（mock，无 live Zotero） |
+| 单元测试 | 9 个模块 | 含 `test_delivery`、`test_source_ingest` |
 | Quarto 文档站 | 可用 | `quarto preview` / `quarto render` |
 
-Phase 2 验收记录见 [`literature/notes/mogstad2021a.qmd`](../../literature/notes/mogstad2021a.qmd)。
+Phase 2 验收记录见 [`literature/notes/mogstad2021a.qmd`](../../literature/notes/mogstad2021a.qmd)。路由见 [工厂递送](factory-delivery.qmd)；升级见 [Zotero 10](zotero-10.qmd)。
 
 ---
 
@@ -57,7 +58,7 @@ Phase 2 验收记录见 [`literature/notes/mogstad2021a.qmd`](../../literature/n
 | Windows 路径与 BBT `file` 字段 | PDF 找不到 | 设 `ZOTERO_PDF_BASE` 重映射链接附件根目录 |
 | mpx OCR 配额耗尽 | `extract_to_cache` 回退 PyPDF2 | `check_mpx_auth`；优先已有 cache |
 | `uv` 全局 cache 冲突（Windows） | `uv run` 失败 | 设 `UV_CACHE_DIR` 到项目 `.uv-cache`（见 mcp.json 示例） |
-| 无 DOI 条目（如 `wanghaiyan2020`） | citekey 桥接失败 | title + author 模糊搜索；人工确认 itemKey |
+| 升 Zotero 10 而 BBT 未先更新 | citekey / `file` 导出中断 | 先更新 BBT，用 test bib 验收；失败则回退。见 [Zotero 10](zotero-10.qmd) |
 
 ---
 
@@ -66,8 +67,10 @@ Phase 2 验收记录见 [`literature/notes/mogstad2021a.qmd`](../../literature/n
 ### 首次 / 换机
 
 - [ ] `uv sync`（仓库根目录）
-- [ ] `mcp.json`：`literature` + 可选 `zoteus`；`LITERATURE_PROJECT_ROOT` 指向目标 Quarto 项目
-- [ ] `ZOTERO_API_KEY` 填入 zoteus（写 note）；**建议** literature 也配置（bridge Cloud 回退）
+- [ ] `mcp.json`：`literature` + 可选 `zoteus`；`LITERATURE_PROJECT_ROOT` 指向**工厂**（本仓库）
+- [ ] `ZOTERO_API_KEY` 填入 zoteus（写 note / 回退）；**建议** literature 也配置（bridge Cloud 回退）
+- [ ] 复制 `literature/targets.example.yml` → `literature/targets.yml` 并填写科研项目路径
+- [ ] Zotero 10：先更新 BBT 再升级桌面；见 [Zotero 10](zotero-10.qmd)
 - [ ] Mathpix：`mpx login` 或 `mpx_auth sync` → `check_mpx_auth`
 - [ ] Zotero：BBT 导出到 `bib/`；Advanced 本地 API 已开
 - [ ] 可选：`npm i -g @huggingface/transformers`；`zotero_index action:"build"`

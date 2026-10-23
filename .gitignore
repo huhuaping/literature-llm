@@ -26,6 +26,10 @@ literature/cache/**
 templates/**/literature/cache/**
 !templates/**/literature/cache/.gitkeep
 
+# Local delivery routing (machine-specific project paths)
+literature/targets.yml
+literature/delivery-log.json
+
 # Optional: auto-exported bib from Zotero (uncomment if bib is local-only)
 # bib/*.bib
 

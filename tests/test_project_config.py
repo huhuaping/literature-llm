@@ -24,3 +24,5 @@ class TestCacheNaming(unittest.TestCase):
             self.assertEqual(paths["json"].name, "card1993-literature.json")
             self.assertEqual(paths["mmd"].name, "card1993-literature.mmd")
             self.assertEqual(paths["tex"].name, "card1993-literature.tex")
+            self.assertEqual(paths["html_md"].name, "card1993-literature.html.md")
+            self.assertEqual(paths["src_tex"].name, "card1993-literature.src.tex")

@@ -38,23 +38,49 @@ def unescape_bbt_path(raw: str) -> str:
     return path
 
 
+_HTML_SUFFIXES = (".html", ".htm")
+_TEX_SUFFIXES = (".tex",)
+
+
+def _strip_mime_suffix(path: str) -> str:
+    if re.search(r":application/", path, re.IGNORECASE):
+        return path.rsplit(":", 1)[0]
+    return path
+
+
+def parse_attachment_paths(file_value: str) -> list[str]:
+    """Split a BBT ``file`` field into unescaped local attachment paths."""
+    if not file_value:
+        return []
+    paths: list[str] = []
+    for part in file_value.split(";"):
+        raw = part.strip()
+        if not raw:
+            continue
+        path = _strip_mime_suffix(unescape_bbt_path(raw))
+        if path:
+            paths.append(path)
+    return paths
+
+
+def classify_attachment(path: str) -> str:
+    lowered = path.lower()
+    if lowered.endswith(".pdf"):
+        return "pdf"
+    if lowered.endswith(_HTML_SUFFIXES):
+        return "html"
+    if lowered.endswith(_TEX_SUFFIXES):
+        return "tex"
+    return "other"
+
+
 def parse_file_field(file_value: str) -> str | None:
     """Split BBT ``file`` field by semicolon and prefer a ``.pdf`` attachment."""
-    if not file_value:
-        return None
-
-    candidates = [part.strip() for part in file_value.split(";") if part.strip()]
+    candidates = parse_attachment_paths(file_value)
     if not candidates:
         return None
-
-    pdf_candidates = [c for c in candidates if c.lower().endswith(".pdf")]
-    chosen = pdf_candidates[0] if pdf_candidates else candidates[0]
-    chosen = unescape_bbt_path(chosen)
-
-    if re.search(r":application/", chosen, re.IGNORECASE):
-        chosen = chosen.rsplit(":", 1)[0]
-
-    return chosen
+    pdf_candidates = [c for c in candidates if classify_attachment(c) == "pdf"]
+    return pdf_candidates[0] if pdf_candidates else candidates[0]
 
 
 def resolve_pdf_path(
@@ -80,6 +106,41 @@ def resolve_pdf_path(
             return os.path.normpath(candidate)
 
     return os.path.normpath(path)
+
+
+def _resolve_existing_path(path: str, base_prefix: str | None = None) -> str:
+    candidates = [path]
+    if base_prefix:
+        candidates.append(os.path.join(base_prefix, os.path.basename(path)))
+        candidates.append(os.path.join(base_prefix, path))
+    for candidate in candidates:
+        if candidate and os.path.isfile(candidate):
+            return os.path.normpath(candidate)
+    return os.path.normpath(path)
+
+
+def resolve_attachments(
+    file_value: str | None,
+    *,
+    base_prefix: str | None = None,
+) -> dict[str, Any]:
+    """Classify BBT attachments into pdf / html / tex paths."""
+    result: dict[str, Any] = {
+        "pdf": None,
+        "html": None,
+        "tex": None,
+        "other": [],
+    }
+    if not file_value:
+        return result
+    for raw in parse_attachment_paths(file_value):
+        path = _resolve_existing_path(raw, base_prefix)
+        kind = classify_attachment(path)
+        if kind in {"pdf", "html", "tex"} and result[kind] is None:
+            result[kind] = path
+        elif kind == "other":
+            result["other"].append(path)
+    return result
 
 
 class BibResolver:
@@ -145,7 +206,10 @@ def _entry_to_resolve_result(
     source_bib: str,
     pdf_base: str | None = None,
 ) -> dict[str, Any]:
-    pdf_path = resolve_pdf_path(entry.fields.get("file"), base_prefix=pdf_base)
+    attachments = resolve_attachments(entry.fields.get("file"), base_prefix=pdf_base)
+    pdf_path = attachments.get("pdf")
+    html_path = attachments.get("html")
+    tex_path = attachments.get("tex")
     return {
         "success": True,
         "citekey": citekey,
@@ -153,6 +217,10 @@ def _entry_to_resolve_result(
         "fields": entry.fields,
         "pdf_path": pdf_path,
         "pdf_exists": bool(pdf_path and os.path.isfile(pdf_path)),
+        "html_path": html_path,
+        "html_exists": bool(html_path and os.path.isfile(html_path)),
+        "tex_path": tex_path,
+        "tex_exists": bool(tex_path and os.path.isfile(tex_path)),
         "source_bib": source_bib,
     }
 

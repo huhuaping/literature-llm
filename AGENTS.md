@@ -26,6 +26,8 @@ literature-llm/
 │   ├── mpx_extractor.py
 │   ├── mpx_auth.py
 │   ├── pdf_extract.py
+│   ├── delivery.py
+│   ├── source_ingest.py
 │   ├── zotero_bridge.py
 │   ├── __init__.py
 │   └── __main__.py
@@ -75,12 +77,17 @@ literature-llm/
 | `get_cached_content` | Read cached extraction (optional `source_bib` for disambiguation) |
 | `bridge_citekey_to_zotero` | Map citekey → Zotero `itemKey` (local API first, Cloud fallback) |
 | `compare_with_zotero_library` | Cross-reference Zotero search hits with project bib |
+| `list_delivery_targets` / `resolve_delivery_target` | Topic → research Quarto project |
+| `deliver_note` / `list_delivery_log` | Copy note to target project; factory registry |
+| `list_collection_queue` | Unread citekeys vs existing `.qmd` (+ Zotero tags) |
+| `ingest_source` | Prefer local `.tex`, then HTML; PDF OCR is separate |
+| `draft_note_from_cache` | Write `.qmd` skeleton into the target project's notes |
 
-All tools accept optional `bib_path` to target a single bib file.
+All bib tools accept optional `bib_path` and `target` (delivery target id / collection name).
 
 ### Zoteus MCP (optional, separate server in `~/.cursor/mcp.json`)
 
-Dual MCP for semantic search, Zotero highlights, and Cloud note writeback. See `docs/workflow/dual-mcp.qmd` and `docs/mcp-setup/zoteus.qmd`.
+Dual MCP for semantic search, Zotero highlights, and note writeback (Zotero 10 local write first; Cloud fallback). See `docs/workflow/dual-mcp.qmd`, `docs/mcp-setup/zoteus.qmd`, and `docs/workflow/factory-delivery.qmd`.
 
 | Variable | Required | Description |
 |---|---|---|
@@ -90,17 +97,19 @@ Dual MCP for semantic search, Zotero highlights, and Cloud note writeback. See `
 
 | Variable | Required | Description |
 |---|---|---|
-| `LITERATURE_PROJECT_ROOT` | **Recommended** | Quarto project root; auto-loads all `bib/*.bib` |
-| `LITERATURE_CACHE_DIR` | No | Cache dir (defaults to `{project}/literature/cache`) |
+| `LITERATURE_PROJECT_ROOT` | **Recommended** | Factory (this repo); auto-loads factory `bib/*.bib`. Research projects are selected via `target` / `targets.yml` |
+| `LITERATURE_CACHE_DIR` | No | Shared OCR cache (defaults to `{factory}/literature/cache`) |
+| `LITERATURE_TARGETS_PATH` | No | Override path to `literature/targets.yml` |
+| `LITERATURE_DELIVERY_LOG` | No | Override path to `literature/delivery-log.json` |
 | `LITERATURE_BIB_PATH` | No | Lock to a single `.bib` (backward compatible) |
 | `LITERATURE_BIB_PATHS` | No | Explicit list of bibs (comma/semicolon-separated) |
 | `ZOTERO_PDF_BASE` | No | Optional path prefix for linked-attachment PDF remapping |
 | `LITERATURE_PDF_BACKEND` | No | `auto` / `mpx` / `pypdf2` (default `auto`) |
 | `LITERATURE_MPX_COMMAND` | No | Path to `mpx` CLI (default `mpx`) |
 | `LITERATURE_MPX_TIMEOUT` | No | mpx subprocess timeout seconds (default `600`) |
-| `ZOTERO_API_KEY` | No | Optional on **literature** server: enables `bridge_citekey_to_zotero` / `compare_with_zotero_library` Cloud fallback when desktop API is off |
+| `ZOTERO_API_KEY` | No | Optional on **literature** server: Cloud fallback when desktop API is off; Zoteus still uses it for tags/groups/fallback |
 
-When `LITERATURE_PROJECT_ROOT` is set and `LITERATURE_BIB_PATH` is omitted, MCP searches all `bib/*.bib` files. Tool responses include `source_bib` when multiple bibs are active. Duplicate citekeys return `ambiguous: true`.
+When `LITERATURE_PROJECT_ROOT` is set and `LITERATURE_BIB_PATH` is omitted, MCP searches all factory `bib/*.bib` files unless a delivery `target` is passed (then that project's bib is used). Duplicate citekeys return `ambiguous: true`.
 
 **Zoteus-only env** (separate `zoteus` server block): `ZOTEUS_LOCAL`, `ZOTEUS_EMBEDDINGS`, `ZOTEUS_READ_ONLY` — see `docs/mcp-setup/zoteus.qmd`.
 
@@ -110,10 +119,10 @@ When `LITERATURE_PROJECT_ROOT` is set and `LITERATURE_BIB_PATH` is omitted, MCP 
 - **TeX**: `mpx convert mmd→tex` locally, unzip to flat `.tex` (no OCR quota)
 - **Fallback**: PyPDF2 page text (`literature_mcp/pdf_reader.py`)
 - **Auth**: one-time `mpx login` or `mpx_auth sync` → `~/.mpx/config` (shared across projects); `check_mpx_auth`
-- **Workflow**: `extract_to_cache` → `get_cached_content`; partial pages → `read_literature(pages=[...])` (PyPDF2)
-- **Cache**: `{project}/literature/cache/` — `{citekey}-literature.{json,mmd,tex}`
+- **Workflow**: `ingest_source` (TeX/HTML) or `extract_to_cache` → `get_cached_content`; notes go to the delivery **target** project; partial pages → `read_literature(pages=[...])`
+- **Cache**: factory `literature/cache/` — `{citekey}-literature.{json,mmd,tex,html.md,src.tex}`
 - **Test bib**: `bib/literature-test.bib` (`card1993`, `mogstad2021a`, `wanghaiyan2020`)
-- **Docs**: `docs/mcp-setup/pdf-extraction.qmd`
+- **Docs**: `docs/mcp-setup/pdf-extraction.qmd`、`docs/workflow/factory-delivery.qmd`
 - **Ops**: `docs/workflow/risks-and-ops.qmd`
 
 ## Common Commands
@@ -128,7 +137,7 @@ uv run python -m literature_mcp
 # CLI: resolve a citekey (test bib)
 uv run python bib_resolver.py resolve mogstad2021a --bib bib/literature-test.bib
 
-# Run all unit tests (7 modules)
+# Run all unit tests
 powershell -File scripts/run-tests.ps1
 # or: uv run python -m unittest discover -s tests -v
 

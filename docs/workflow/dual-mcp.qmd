@@ -10,15 +10,16 @@ description: "literature-mcp + Zoteus 分工、citekey 桥接与双写笔记"
 
 | MCP | 锚点 | 主要职责 |
 |-----|------|----------|
-| **literature** | Quarto 项目 `bib/*.bib` | `@citekey` → 本地 PDF / cache 全文 |
-| **zoteus** | Zotero 个人库 | 语义搜索、高亮/全文索引、Cloud 笔记回写 |
+| **literature** | 工厂 `bib/*.bib` 或 `target` 项目 bib | `@citekey` → 本地 PDF / cache / HTML / TeX；递送路由 |
+| **zoteus** | Zotero 个人库 | 语义搜索、高亮/全文索引、笔记回写 |
 
 ### Zotero 同步模型
 
 - **Cloud Web library**：条目 metadata、标签、笔记文本与本地同步
 - **PDF 附件**：仅存于桌面端 `storage/`，**不同步到 Cloud**
 - Agent 读 PDF 必须用 **literature-mcp**（bib `file` 字段或 `literature/cache/`）
-- Agent 写 Zotero 短评/标签用 **Zoteus Cloud API**（需 `ZOTERO_API_KEY`）
+- Agent 写 Zotero 短评/标签用 **Zoteus**（Zotero 10 本地 API 写优先；Cloud 回退需 `ZOTERO_API_KEY`）
+- 结构化 `.qmd` 写入 **科研 Quarto 项目**（见 [工厂递送](factory-delivery.qmd)），不是默认写回工厂仓库
 
 ```mermaid
 flowchart TB
@@ -84,20 +85,24 @@ Phase 2 验收固定使用 [`bib/literature-test.bib`](../../bib/literature-test
 
 ## 流程 B+ — 双源阅读
 
-> 阅读 `@mogstad2021a`，写 `literature/notes/mogstad2021a.qmd`。
+> 阅读 `@mogstad2021a`，写入目标项目（或工厂验收夹具）`literature/notes/mogstad2021a.qmd`。
 
-1. `literature` → `get_cached_content("mogstad2021a")`（优先已有 cache）
-2. `zoteus` → citekey 桥接 → `zotero_get_fulltext(item_key, query="partial monotonicity")`
-3. Agent 合并 → 写 Quarto note（含 front matter）
+1. 若用户指定主题：`resolve_delivery_target` → 之后 bib 工具带 `target`
+2. `literature` → `get_cached_content("mogstad2021a")`（优先已有 cache）
+3. 无 PDF cache 时可 `ingest_source`（TeX/HTML）或 `extract_to_cache`
+4. `zoteus` → citekey 桥接 → `zotero_get_fulltext(item_key, query="partial monotonicity")`
+5. Agent 合并 → 写 Quarto note（含 front matter）；主路径是**目标项目** notes 目录
 
-## 流程 B++ — 双写（Cloud API）
+## 流程 B++ — 双写（Zotero 10 本地写优先）
 
-1. 完成 `literature/notes/{citekey}.qmd`
+1. 完成目标项目 `literature/notes/{citekey}.qmd`
 2. `zoteus` → `zotero_search_items` → `itemKey`
-3. `zoteus` → `zotero_create_items` 子 note（1–3 句 + Quarto 路径）
+3. `zoteus` → `zotero_create_items` 子 note（1–3 句 + **目标** Quarto 路径）
 4. `zoteus` → `zotero_manage_tags`（如 `summarized`、`agent-reviewed`）
 
 **禁止** Agent 调用 `zotero_delete_items`。
+
+Zotero 9 及更早：写入走 Cloud API（需 Key）。Zotero 10+：个人库 note 可走本地 API（首次桌面授权 Always Allow）；Key 仍建议保留（标签、群组、Zotero 未运行时）。详见 [Zotero 10 升级](zotero-10.qmd)。
 
 流程细节见 [FAQ — Agent 双写与 note 同步](../faq/agent-dual-write.qmd)。
 
@@ -109,11 +114,14 @@ Phase 2 验收固定使用 [`bib/literature-test.bib`](../../bib/literature-test
 | 项目 bib 内搜索 | **literature** `search_bib` |
 | 全库语义搜索 | **zoteus** |
 | 读 Zotero 高亮 | **zoteus** |
-| 写 Quarto 结构化笔记 | Agent → `literature/notes/` |
-| 写 Zotero 短评/标签 | **zoteus**（Cloud write） |
+| 写 Quarto 结构化笔记 | Agent → **目标项目** `literature/notes/` |
+| 写 Zotero 短评/标签 | **zoteus**（Z10 本地写优先，Cloud 回退） |
+| 主题递送 / 未读队列 | **literature** `resolve_delivery_target` / `list_collection_queue` |
 
 ## 相关文档
 
+- [工厂递送路由](factory-delivery.qmd)
+- [Zotero 10 升级](zotero-10.qmd)
 - [常见问题 — Agent 双写](../faq/agent-dual-write.qmd)
 - [风险与运维](risks-and-ops.qmd)
 - [Zoteus 接入](../mcp-setup/zoteus.qmd)

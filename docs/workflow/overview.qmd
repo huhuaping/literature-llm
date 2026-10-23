@@ -6,11 +6,11 @@ description: "Cursor + Zotero + Quarto 文献知识工作流概览"
 
 ## 目标
 
-把 **Zotero 本地 PDF**、**Quarto 学术写作** 和 **Cursor Agent** 串成一条可复用的文献工作流：
+把 **Zotero 本地 PDF**、**Quarto 学术写作** 和 **Cursor Agent** 串成一条可复用的文献工厂：
 
-1. Zotero 用 Better BibTeX 自动导出到 `bib/`（可多个 `.bib`）
+1. Zotero 按主题 Collection，用 Better BibTeX 自动导出到**各科研项目** `bib/`
 2. Quarto 项目引用 `@citekey` 写正文
-3. Cursor Agent 通过 MCP 跨全部 bib 按 citekey 读取 PDF、生成结构化笔记
+3. Cursor Agent 通过工厂 MCP 读取 PDF/HTML/TeX，把结构化笔记写入该科研项目，并向 Zotero 回写短评
 
 ## 数据流
 
@@ -21,11 +21,11 @@ flowchart LR
     Bib --> Quarto["Quarto @citekey"]
     Bib --> LitMCP["Literature MCP"]
     LitMCP --> PDF["本地 PDF / cache"]
-    PDF --> Notes["literature/notes/"]
+    PDF --> Notes["科研项目 literature/notes/"]
     Notes --> Quarto
     Zotero --> Zoteus["Zoteus MCP"]
     Zoteus -->|"语义/高亮"| Notes
-    Zoteus -->|"Cloud 写 note"| Zotero
+    Zoteus -->|"短评+标签"| Zotero
 ```
 
 Cloud Web library 同步条目 metadata 与笔记，**不含 PDF**；PDF 始终经 literature MCP 本地路径读取。
@@ -34,29 +34,31 @@ Cloud Web library 同步条目 metadata 与笔记，**不含 PDF**；PDF 始终�
 
 | 路径 | 用途 |
 |------|------|
-| `bib/` | Zotero 自动导出的 `.bib`（可多个，不要手改） |
-| `literature/notes/` | Agent 生成的结构化阅读笔记（`.qmd`） |
-| `literature/cache/` | MCP 缓存的 PDF 全文提取（`{citekey}-literature.{json,mmd,tex}`）；详见 [PDF 全文提取](../mcp-setup/pdf-extraction.qmd) |
-| `literature/notes/` | Agent 结构化阅读笔记（`.qmd`）；可能含 Zotero itemKey，提交前请审查 |
+| `bib/` | 各科研项目中 Zotero 自动导出的 `.bib`（不要手改） |
+| `literature/cache/` | **工厂**共享 OCR 缓存（`{citekey}-literature.{json,mmd,tex,html.md,src.tex}`） |
+| `literature/notes/` | **科研项目**结构化笔记；工厂内同路径仅验收夹具 |
+| `literature/targets.yml` | 工厂本机路由（gitignore） |
 
 ## 双写笔记
 
 | 位置 | 内容 |
 |------|------|
 | **Zotero Notes** | 原始高亮、短评、阅读状态 |
-| **Quarto `literature/notes/`** | 结构化分析、可引用段落草稿 |
+| **科研项目 `literature/notes/`** | 结构化分析、可引用段落草稿 |
 
 ## Agent 使用约定
 
 - 遇到 `@citekey` 或文献问题，优先调用 **Literature MCP** 工具（自动搜索 `bib/` 下全部 `.bib`）
 - 全库语义搜索、读 Zotero 高亮、写 Zotero 短评 → **Zoteus MCP**（见 [双 MCP 工作流](dual-mcp.qmd)）
 - 不要手动编辑 `bib/` 下的自动导出文件
-- 阅读笔记写入 `literature/notes/{citekey}.qmd`
-- citekey 在多个 bib 中重复时，MCP 返回 `ambiguous: true`；可传 `bib_path` 精确指定
-- 需要反复分析同一篇 PDF 时：先 `check_mpx_auth`（首次），再 `extract_to_cache`，然后 `get_cached_content`（读 `.mmd` / `.tex`）；若仅有 MMD 缺 TeX，用 `convert_cached_to_tex`（见 [PDF 全文提取](../mcp-setup/pdf-extraction.qmd)）
+- 阅读笔记写入 **目标科研项目** `literature/notes/{citekey}.qmd`（先 `resolve_delivery_target`）
+- citekey 在多个 bib 中重复时，MCP 返回 `ambiguous: true`；可传 `bib_path` 或 `target` 精确指定
+- 需要反复分析同一篇 PDF 时：先 `check_mpx_auth`（首次），再 `extract_to_cache`，然后 `get_cached_content`；HTML/TeX 用 `ingest_source`
 
 ## 下一步
 
+- [工厂递送路由](factory-delivery.qmd)
+- [Zotero 10 升级](zotero-10.qmd)
 - [双 MCP 工作流](dual-mcp.qmd)
 - [风险与运维](risks-and-ops.qmd)
 - [MCP 配置](../mcp-setup/configuration.qmd)

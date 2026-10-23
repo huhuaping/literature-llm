@@ -25,8 +25,22 @@ def _cloud_headers(api_key: str) -> dict[str, str]:
     }
 
 
+def _local_headers(extra: dict[str, str] | None = None) -> dict[str, str]:
+    headers = {
+        "Host": "127.0.0.1",
+        "Zotero-API-Version": "3",
+    }
+    if extra:
+        headers.update(extra)
+    return headers
+
+
 def _http_get_json(url: str, headers: dict[str, str] | None = None, timeout: float = 10.0) -> Any:
-    req = urllib.request.Request(url, headers=headers or {})
+    merged = dict(headers or {})
+    if "127.0.0.1" in url or "localhost" in url:
+        for key, value in _local_headers().items():
+            merged.setdefault(key, value)
+    req = urllib.request.Request(url, headers=merged)
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         return json.loads(resp.read().decode("utf-8"))
 
@@ -131,6 +145,8 @@ def _normalize_item(item: dict[str, Any]) -> dict[str, Any]:
         "creators": data.get("creators", []),
         "tags": [t.get("tag") for t in data.get("tags", []) if isinstance(t, dict)],
         "extra": data.get("extra"),
+        "citation_key": data.get("citationKey") or data.get("citation_key"),
+        "collections": data.get("collections") or [],
     }
 
 
@@ -220,6 +236,9 @@ def _pick_best_match(
         doi = row.get("doi")
         if target_doi and isinstance(doi, str) and doi.strip().lower() == target_doi:
             return row
+        native = row.get("citation_key")
+        if isinstance(native, str) and native.strip().lower() == citekey.lower():
+            return row
         extra = row.get("extra") or ""
         if citekey in extra:
             return row
@@ -286,4 +305,86 @@ def _match_hit_to_bib(
         extra = hit.get("extra") or ""
         if citekey in extra:
             return {"citekey": citekey, "source_bib": row.get("source_bib")}
+        native = hit.get("citation_key")
+        if isinstance(native, str) and native.strip().lower() == citekey.lower():
+            return {"citekey": citekey, "source_bib": row.get("source_bib")}
     return None
+
+
+def list_zotero_collections_local(port: int | None = None) -> dict[str, Any]:
+    url = f"{_local_base(port)}/{DEFAULT_LIBRARY}/collections?limit=100"
+    try:
+        items = _http_get_json(url)
+    except urllib.error.URLError as exc:
+        return {
+            "success": False,
+            "error": f"Zotero local API unavailable: {exc.reason}",
+        }
+    except (TimeoutError, json.JSONDecodeError) as exc:
+        return {"success": False, "error": str(exc)}
+
+    collections: list[dict[str, Any]] = []
+    for item in items if isinstance(items, list) else []:
+        data = item.get("data", item) if isinstance(item, dict) else {}
+        collections.append(
+            {
+                "key": data.get("key"),
+                "name": data.get("name"),
+                "parent": data.get("parentCollection"),
+            }
+        )
+    return {"success": True, "backend": "local", "count": len(collections), "collections": collections}
+
+
+def find_collection_local(name: str, port: int | None = None) -> dict[str, Any]:
+    listed = list_zotero_collections_local(port=port)
+    if not listed.get("success"):
+        return listed
+    needle = name.strip().casefold()
+    for row in listed.get("collections") or []:
+        if str(row.get("name") or "").casefold() == needle:
+            return {"success": True, "collection": row}
+    for row in listed.get("collections") or []:
+        if needle in str(row.get("name") or "").casefold():
+            return {"success": True, "collection": row}
+    return {
+        "success": False,
+        "error": f"Zotero collection not found: {name}",
+        "collections": listed.get("collections"),
+    }
+
+
+def list_zotero_collection_items_local(
+    collection_key: str,
+    *,
+    limit: int = 100,
+    port: int | None = None,
+) -> dict[str, Any]:
+    params = urllib.parse.urlencode({"limit": str(limit)})
+    url = (
+        f"{_local_base(port)}/{DEFAULT_LIBRARY}/collections/"
+        f"{urllib.parse.quote(collection_key)}/items?{params}"
+    )
+    try:
+        items = _http_get_json(url)
+    except urllib.error.URLError as extra:
+        return {"success": False, "error": f"Zotero local API unavailable: {extra.reason}"}
+    except (TimeoutError, json.JSONDecodeError) as extra:
+        return {"success": False, "error": str(extra)}
+
+    skip = {"attachment", "note", "annotation"}
+    results = []
+    for item in items if isinstance(items, list) else []:
+        if not isinstance(item, dict):
+            continue
+        row = _normalize_item(item)
+        if row.get("item_type") in skip:
+            continue
+        results.append(row)
+    return {
+        "success": True,
+        "backend": "local",
+        "collection_key": collection_key,
+        "count": len(results),
+        "results": results,
+    }

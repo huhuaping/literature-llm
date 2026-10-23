@@ -1,5 +1,5 @@
 ---
-description: Literature workflow — dual MCP (literature + zoteus), protect bib exports, write notes to literature/notes/
+description: Literature workflow — dual MCP (literature + zoteus), factory delivery to research Quarto projects
 globs:
   - "**/*.qmd"
   - "literature/**"
@@ -15,23 +15,29 @@ alwaysApply: true
 
 | Task | MCP |
 |------|-----|
-| `@citekey` → PDF / cache fulltext | **literature** |
-| Search project `bib/*.bib` | **literature** |
+| `@citekey` → PDF / cache / HTML / TeX fulltext | **literature** |
+| Search project `bib/*.bib` (optional `target`) | **literature** |
 | Full-library semantic search | **zoteus** |
 | Zotero highlights / indexed fulltext | **zoteus** |
-| Structured analysis | `literature/notes/{citekey}.qmd` |
-| Zotero short note + tags | **zoteus** (Cloud; `ZOTERO_API_KEY`) |
+| Structured analysis | **target project** `literature/notes/{citekey}.qmd` |
+| Factory routing / delivery log | **literature** `targets.yml` |
+| Zotero short note + tags | **zoteus** (Zotero 10 local write first; Cloud fallback) |
 
 **PDF rule:** Zotero Cloud does not store PDFs. Never use Cloud API for PDF bytes; use literature `read_literature` / `get_cached_content`.
 
+**Factory rule:** This repo is the factory. Canonical notes go to the research Quarto project from `resolve_delivery_target`. Factory `literature/notes/` is only for this repo's acceptance fixtures. Zotero child notes are 1–3 sentences plus the **target** `.qmd` path.
+
 ## Citekey & PDF access (literature MCP)
 
-- When the user mentions `@citekey`, a paper title, or asks to read/summarize literature:
-  - `resolve_citekey` — metadata and PDF path (returns `source_bib` when multiple bibs exist)
+- When the user mentions `@citekey`, a paper title, a topic (DEA, endogeneity), or a Zotero collection:
+  - `resolve_delivery_target` — topic / collection / path → research project
+  - `resolve_citekey` — metadata and PDF/HTML/TeX path (`target` selects that project's bib)
   - `read_literature` — PDF text (pass `pages` for partial reads)
-  - `search_bib` — find entries across all `bib/*.bib` files
-  - `list_project_references` — list available citekeys and their source bib
-  - `extract_to_cache` / `get_cached_content` — full document; cache sidecars `{citekey}-literature.{json,mmd,tex}`
+  - `search_bib` / `list_project_references` — optional `target`
+  - `extract_to_cache` / `get_cached_content` — PDF OCR cache `{citekey}-literature.{json,mmd,tex}`
+  - `ingest_source` — prefer local `.tex`, then HTML snapshot (no OCR)
+  - `draft_note_from_cache` / `deliver_note` — write or copy `.qmd` into the target project
+  - `list_collection_queue` — unread citekeys (no note yet) for a target
   - `convert_cached_to_tex` — MMD → TeX only (no OCR quota)
   - `check_mpx_auth` — verify global `~/.mpx/config` (one-time setup)
   - `bridge_citekey_to_zotero` — map citekey → Zotero `itemKey` (local API first)
@@ -45,9 +51,10 @@ alwaysApply: true
 
 - Citekey bridge: `resolve_citekey` → DOI → `zotero_search_items` → `itemKey`
 - Dual-read: `get_cached_content` + `zotero_get_fulltext(item_key, query=...)`
-- Dual-write: after Quarto note → `zotero_create_items` child note + `zotero_manage_tags`
+- Dual-write: after Quarto note in the **target project** → `zotero_create_items` child note (include `.qmd` path) + `zotero_manage_tags`
 - **Never** call `zotero_delete_items`
 - First semantic search: `zotero_index action:"build"`
+- Zotero 10+: personal-library note writes can use the local API after desktop authorization; keep `ZOTERO_API_KEY` for tags, groups, and Cloud fallback.
 
 Test fixture: `bib/literature-test.bib` (`card1993`, `mogstad2021a`, `wanghaiyan2020`). Do not use open-ended panel-data library searches for acceptance.
 
@@ -58,12 +65,14 @@ Test fixture: `bib/literature-test.bib` (`card1993`, `mogstad2021a`, `wanghaiyan
 
 ## Notes output
 
-- Write structured analysis to `literature/notes/{citekey}.qmd`.
-- Use Quarto front matter (`title`, `date`, `description`).
-- Keep Zotero for raw highlights; Quarto notes are for agent-generated drafts.
+- Write structured analysis to **`{target.project_root}/literature/notes/{citekey}.qmd`**.
+- Use Quarto front matter (`title`, `date`, `description`, `citekey`, `delivery_target`).
+- Keep Zotero for raw highlights and short agent summaries; do not dump OCR fulltext into notes.
 
 ## This repo
 
-- MCP server code lives in `literature_mcp/`; bib parsing in `bib_resolver.py`.
+- MCP server code lives in `literature_mcp/`; bib parsing in `bib_resolver.py`; routing in `literature_mcp/delivery.py`.
 - Dual MCP docs: `docs/workflow/dual-mcp.qmd`, `docs/mcp-setup/zoteus.qmd`.
+- Factory routing: `docs/workflow/factory-delivery.qmd`.
+- Zotero 10: `docs/workflow/zotero-10.qmd`.
 - Documentation site: `quarto preview` from repo root.

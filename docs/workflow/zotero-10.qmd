@@ -1,0 +1,38 @@
+---
+title: "Zotero 10 升级"
+date: "2026-09-11"
+description: "从桌面 9.0.x 升到 10.0.2 对本工作流的影响与验收清单"
+---
+
+## 建议
+
+**建议升到 [Zotero 10.0.2](https://www.zotero.org/support/changelog)**（2026-09-09 及以后的 patch），不要停在 10.0.0。Cursor 3.20 稳定版无需为文献工作流再升 IDE。
+
+对本仓库 Windows + Better BibTeX + literature MCP + Zoteus 的收益大于风险，但 **Better BibTeX 必须先更新**。citekey 与 `file` 字段一旦中断，工厂链路就断。
+
+## 对本工作流有用的变化
+
+- **本地 API 写**（[Local API](https://www.zotero.org/support/dev/web_api/v3/local_api)、[Zotero 10 for Developers](https://www.zotero.org/support/dev/zotero_10_for_developers)）：个人库 child note 可在桌面弹窗授权后本地写入。literature MCP **仍然只读**；写 note/标签继续走 **Zoteus**。Zoteus 在 Z10 上可优先本地写，Cloud Key 降为回退（标签、群组、Zotero 未运行时）。
+- Reading Mode、更快全文索引、重音不敏感搜索：改善人工阅读与 `zotero_get_fulltext`。
+- OS Keychain 加密桌面凭证：不影响 `~/.cursor/mcp.json` 里的 `ZOTERO_API_KEY`，该 Key **仍建议保留**。
+- 本地 API 要求合法 `Host`（`127.0.0.1` / `localhost`）。literature 桥接已带上该头。
+
+## 风险
+
+- **BBT**：升级前在 9.0.x 上把插件更新到最新，确认 `Keep updated` 仍写入各科研项目 `bib/`。[BBT Z10 讨论](https://github.com/retorquere/zotero-better-bibtex/discussions/3519)
+- 无 DOI 条目：citekey 已迁到 Zotero native `citationKey` 字段；桥接会匹配该字段，不再只靠 `extra`。
+- ZotMoov / Better Notes 等第三方插件需自行确认；非 MCP 必需。
+
+## 操作清单（本机）
+
+1. 备份 Zotero data directory，抽查链接 PDF 仍在。
+2. 先更新 Better BibTeX，在 9.0.x 上确认 auto-export。
+3. 升级 Zotero **10.0.2+**。首次本地写选 **Always Allow**。
+4. `npx -y @oscardvs/zoteus` 后在 Cursor **Reload MCP**。
+5. 用 [`bib/literature-test.bib`](../../bib/literature-test.bib) 验收：
+   - `bridge_citekey_to_zotero("mogstad2021a")` → `backend=local`
+   - 双写短评 + 标签（Zoteus）
+   - `zotero_semantic_search`
+6. 若 BBT 无法加载：**回退 Zotero，不要继续升。**
+
+`ZOTERO_API_KEY` 在 Z10 之后仍建议同时配在 literature 与 zoteus：本地不可用时的 Cloud 回退、群组库、部分标签操作。

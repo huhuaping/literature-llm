@@ -155,4 +155,6 @@ def cache_paths(cache_dir: Path, citekey: str, source_bib: str | None = None) ->
         "json": cache_dir / f"{stem}.json",
         "mmd": cache_dir / f"{stem}.mmd",
         "tex": cache_dir / f"{stem}.tex",
+        "html_md": cache_dir / f"{stem}.html.md",
+        "src_tex": cache_dir / f"{stem}.src.tex",
     }

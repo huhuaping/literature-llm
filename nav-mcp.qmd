@@ -6,11 +6,11 @@ title: "MCP 工具"
 
 自建 MCP Server（`literature_mcp/`）。在 `~/.cursor/mcp.json` 中 server 名为 **`literature`**。
 
-### 工具列表（10）
+### 工具列表
 
 | 工具 | 说明 |
 |------|------|
-| `resolve_citekey` | citekey → 元数据 + PDF 路径（含 `source_bib`） |
+| `resolve_citekey` | citekey → 元数据 + PDF/HTML/TeX 路径（含 `source_bib`；可选 `target`） |
 | `read_literature` | citekey → 读取 PDF 正文（支持分页） |
 | `search_bib` | 跨项目全部 bib 按标题/作者/关键词搜索 |
 | `list_project_references` | 列出全部 citekey 及来源 bib |
@@ -20,8 +20,13 @@ title: "MCP 工具"
 | `get_cached_content` | 读取已缓存全文（多 bib 时可传 `source_bib`） |
 | `bridge_citekey_to_zotero` | citekey → Zotero `itemKey`（本地 API 优先，Cloud 回退） |
 | `compare_with_zotero_library` | Zotero 搜索命中与项目 bib 交叉对照 |
+| `list_delivery_targets` / `resolve_delivery_target` | 主题 → 科研 Quarto 项目 |
+| `deliver_note` / `list_delivery_log` | 笔记递送与工厂登记 |
+| `list_collection_queue` | Collection / bib 未读队列 |
+| `ingest_source` | 优先 TeX，其次 HTML |
+| `draft_note_from_cache` | 目标项目 `.qmd` 骨架 |
 
-默认加载 `LITERATURE_PROJECT_ROOT` 下 `bib/*.bib`；citekey 冲突时返回 `ambiguous: true`。
+默认加载工厂 `bib/*.bib`；传入 `target` 时改用该科研项目的 bib。citekey 冲突时返回 `ambiguous: true`。
 
 桥接工具的 Cloud 回退需在 **literature** server 的 env 中配置 `ZOTERO_API_KEY`（与 zoteus 相同 Key 即可）。
 
@@ -34,7 +39,11 @@ title: "MCP 工具"
 
 ## Zoteus MCP（可选）
 
-全库语义搜索、读 Zotero 高亮/索引、Cloud 笔记双写。与 literature 分工见 [双 MCP 工作流](docs/workflow/dual-mcp.qmd)。
+全库语义搜索、读 Zotero 高亮/索引、笔记双写（Zotero 10 本地写优先）。与 literature 分工见 [双 MCP 工作流](docs/workflow/dual-mcp.qmd)。
+
+- [Zoteus 接入](docs/mcp-setup/zoteus.qmd)
+- [工厂递送](docs/workflow/factory-delivery.qmd)
+- [Zotero 10](docs/workflow/zotero-10.qmd)
 
 - [Zoteus 接入](docs/mcp-setup/zoteus.qmd)
 - Phase 2 验收示例：[`literature/notes/mogstad2021a.qmd`](literature/notes/mogstad2021a.qmd)

@@ -2,23 +2,37 @@
 
 ## Literature Workflow
 
-This project uses **Literature MCP** (citekey → PDF) and optionally **Zoteus MCP** (semantic search, Zotero highlights, Cloud note writeback).
+This Quarto project is a **delivery target** of the literature-llm factory (MCP + OCR cache + routing). Structured reading notes are stored **here**, not in the factory repo.
+
+This project uses **Literature MCP** (citekey → PDF/HTML/TeX) and optionally **Zoteus MCP** (semantic search, Zotero highlights, note writeback).
 
 ### Paths (fill in after copying template)
 
 | Setting | Value |
 |---|---|
-| Project root | Quarto project directory (for MCP auto-discovery) |
-| Bib files | `bib/*.bib` — one or more Zotero BBT exports (do not hand-edit) |
-| Cache dir | `literature/cache/` |
-| Notes dir | `literature/notes/` |
+| Project root | Quarto project directory (this folder) |
+| Factory | literature-llm repo that runs the MCP server |
+| Bib files | `bib/*.bib` — Zotero BBT exports for this project's collection (do not hand-edit) |
+| Cache dir | Shared factory cache unless `cache_policy: project` |
+| Notes dir | `literature/notes/` (**canonical** `.qmd` notes) |
 
 ### MCP env (in `~/.cursor/mcp.json`)
 
-**Literature:**
+Keep `LITERATURE_PROJECT_ROOT` pointing at the **factory** (literature-llm). Register this project in the factory `literature/targets.yml`:
+
+```yaml
+targets:
+  {{PROJECT_NAME}}:
+    project_root: "{{PROJECT_ROOT}}"
+    bib: bib/main.bib
+    zotero_collection: "{{COLLECTION_NAME}}"
+    tags: ["agent-reviewed"]
+```
+
+**Literature (factory):**
 
 ```json
-"LITERATURE_PROJECT_ROOT": "{{PROJECT_ROOT}}",
+"LITERATURE_PROJECT_ROOT": "{{FACTORY_ROOT}}",
 "LITERATURE_CACHE_DIR": "{{LITERATURE_CACHE_DIR}}",
 "ZOTERO_PDF_BASE": "{{ZOTERO_PDF_BASE}}"
 ```
@@ -38,22 +52,23 @@ This project uses **Literature MCP** (citekey → PDF) and optionally **Zoteus M
 }
 ```
 
-Omit `LITERATURE_BIB_PATH` to search all `bib/*.bib` files automatically.
-
 ## Agent Rules
 
 ### Literature MCP
 
-- When the user references `@citekey` or asks about a paper, use **Literature MCP** (`resolve_citekey`, `get_cached_content`, `search_bib`).
-- PDF always via local bib path or cache — not Zotero Cloud.
+- When the user references `@citekey` or a topic mapped to this project, `resolve_delivery_target` then `resolve_citekey(..., target=...)`.
+- PDF always via local bib path or factory cache — not Zotero Cloud.
+- Prefer `ingest_source` (TeX/HTML) before `extract_to_cache` (PDF OCR).
 - **Do not edit** files in `bib/`.
-- Write structured reading notes to `literature/notes/{citekey}.qmd`.
+- Write structured reading notes to **this project's** `literature/notes/{citekey}.qmd`.
+- Optional: `draft_note_from_cache` to create the skeleton; do not dump OCR fulltext into the note.
 
 ### Zoteus MCP (when configured)
 
 - Semantic search: `zotero_semantic_search`; first run `zotero_index action:"build"`.
 - Highlights: `zotero_get_fulltext` after citekey → `itemKey` bridge.
-- Dual-write: Quarto note + `zotero_create_items` child note + `zotero_manage_tags`.
+- Dual-write: Quarto note **here** + `zotero_create_items` child note (include this `.qmd` path) + `zotero_manage_tags`.
+- Zotero 10+: local API can write personal-library notes after desktop authorization; keep Cloud Key for fallback.
 - **Never** `zotero_delete_items`.
 
 ### Citekey bridge

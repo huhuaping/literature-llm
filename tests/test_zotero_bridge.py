@@ -36,10 +36,10 @@ class TestPickBestMatch(unittest.TestCase):
         best = _pick_best_match(results, fields, "mogstad2021a")
         self.assertEqual(best["item_key"], "BBBB")
 
-    def test_matches_by_extra_citekey(self):
-        results = [{"item_key": "CCCC", "extra": "Citation Key: card1993"}]
-        best = _pick_best_match(results, {}, "card1993")
-        self.assertEqual(best["item_key"], "CCCC")
+    def test_matches_by_native_citation_key(self):
+        results = [{"item_key": "DDDD", "citation_key": "wanghaiyan2020"}]
+        best = _pick_best_match(results, {}, "wanghaiyan2020")
+        self.assertEqual(best["item_key"], "DDDD")
 
 
 class TestCompareWithProjectBib(unittest.TestCase):

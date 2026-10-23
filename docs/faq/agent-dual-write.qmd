@@ -20,18 +20,18 @@ Zotero → Better BibTeX → bib/*.bib → @citekey (Quarto)
 
 ### 角色分工（重要）
 
-**literature MCP 本身没有「生成 `.qmd`」的工具**；它负责读 bib / PDF / cache 和桥接 Zotero。`.qmd` 由 **Cursor Agent 直接写入项目目录**；Zotero 里的 note 由 **Zoteus MCP 经 Cloud API 写入**。
+**literature MCP** 负责读 bib / PDF / cache / HTML / TeX、递送路由和草稿 `.qmd`。长文笔记由 Agent（或 `draft_note_from_cache`）写入 **目标科研 Quarto 项目**；Zotero 里的短评由 **Zoteus** 写入（Zotero 10 本地 API 优先，否则 Cloud）。
 
 | 角色 | 做什么 | 落在哪里 |
 |------|--------|----------|
-| **literature MCP** | `resolve_citekey`、`get_cached_content`、可选 `bridge_citekey_to_zotero` | 读项目 bib + 本地 PDF / cache |
-| **Zoteus MCP** | 语义搜索、`zotero_get_fulltext`、**`zotero_create_items` + `zotero_manage_tags`** | Zotero 库（Cloud → 同步到桌面） |
-| **Agent** | 合并阅读结果，**写** `literature/notes/{citekey}.qmd` | Quarto 项目（Git 可跟踪） |
+| **literature MCP** | `resolve_citekey`、`get_cached_content`、`ingest_source`、`draft_note_from_cache`、`deliver_note` | 工厂 cache + 目标项目 notes |
+| **Zoteus MCP** | 语义搜索、`zotero_get_fulltext`、**`zotero_create_items` + `zotero_manage_tags`** | Zotero 库（Z10 本地写或 Cloud → 桌面） |
+| **Agent** | 填写结构化分析 | **目标科研项目** `literature/notes/{citekey}.qmd` |
 
 ### 前置条件
 
 1. Zotero 条目经 Better BibTeX 导出到 `bib/*.bib`（含 `file` 指向本地 PDF）。
-2. Cursor 配置了 `literature` + `zoteus` MCP；`ZOTERO_API_KEY` 在 `mcp.json`（写 note 必需）。
+2. Cursor 配置了 `literature` + `zoteus` MCP；`ZOTERO_API_KEY` 建议保留（Z9 写 note 必需；Z10 为回退）。科研项目已写入工厂 `literature/targets.yml`。
 3. 桌面 Zotero 运行，且开启本地 API（Advanced → Allow other applications…）。
 
 ### 阶段 A — 双源阅读（流程 B+）
@@ -50,7 +50,7 @@ flowchart TB
   Cache --> Agent["Agent 综合"]
   Z2 --> Agent
   Z3 --> Agent
-  Agent --> QMD["写 literature/notes/{citekey}.qmd"]
+  Agent --> QMD["写 目标项目/literature/notes/{citekey}.qmd"]
 ```
 
 典型步骤：
@@ -79,8 +79,8 @@ flowchart LR
 
 | 位置 | 内容 |
 |------|------|
-| **`literature/notes/{citekey}.qmd`** | 完整结构化分析、方法细节、验收记录 |
-| **Zotero 子 note** | 1–3 句短评 + 指向 `.qmd` 路径 + 阅读状态 |
+| **目标项目 `literature/notes/{citekey}.qmd`** | 完整结构化分析、方法细节 |
+| **Zotero 子 note** | 1–3 句短评 + 指向该 `.qmd` 的绝对路径 + 阅读状态 |
 
 ### 验收示例（`mogstad2021a`）
 
@@ -88,7 +88,7 @@ flowchart LR
 - Zotero 子 note：`NZURNCRJ`（摘要 + 指向该 `.qmd`）
 - 父条目标签：`summarized`、`agent-reviewed`（加在 `EN2FYKQT` 上）
 
-桌面看到的 note：Zoteus 通过 **Cloud Web API v3** 创建 Cloud 上的 note → 桌面 Zotero **Data sync** 拉取，显示为条目下的 child note。
+桌面看到的 note：Zoteus 经 **本地 API（Zotero 10）或 Cloud Web API v3（回退/Z9）** 创建 → 桌面与 Web 经 **Data sync** 对齐。
 
 ---
 
@@ -108,7 +108,7 @@ Zotero 同步分两块（[官方 Sync 文档](https://www.zotero.org/support/syn
 
 ### Agent 写的 note 是否已经在 Cloud 上？
 
-**是。** 默认双写路径是 `zotero_create_items` → **Cloud API**。Cloud 上先有 note → 桌面再同步显示。因此**不需要**为了「让 Agent note 上 Cloud」再开什么 Sync notes；需要的是 **Data sync 正常** + **`ZOTERO_API_KEY` 有写 note 权限**。
+**视 Zotero 版本而定。** Zotero 9：`zotero_create_items` → Cloud API，Cloud 上先有 note 再同步到桌面。Zotero 10：个人库可本地写入，再经 **Data sync** 上 Cloud。两种情况都不需要单独的「Sync notes」开关；需要 **Data sync 正常**。Z9 或 Cloud 回退时 **`ZOTERO_API_KEY` 须有写 note 权限**。
 
 ### 会不会导致 2GB 容量问题？
 
@@ -137,6 +137,8 @@ Agent 双写的 Zotero note 通常是几行纯文字 + `.qmd` 路径，体积可
 ## 相关链接
 
 - [附件同步、Storage 与群组库](zotero-attachment-sync-and-storage.qmd)
-- [双 MCP 工作流 — 流程 B++](../workflow/dual-mcp.qmd#流程-b-双写cloud-api)
+- [双 MCP 工作流 — 流程 B++](../workflow/dual-mcp.qmd)
+- [工厂递送](../workflow/factory-delivery.qmd)
+- [Zotero 10 升级](../workflow/zotero-10.qmd)
 - [Zoteus 接入 — 双写笔记约定](../mcp-setup/zoteus.qmd#双写笔记约定)
 - [Zotero 全文索引与 Cloud 存储](zotero-fulltext-and-cloud.qmd)

@@ -34,9 +34,15 @@ flowchart TB
 | `convert_cached_to_tex` | 仅对已有 `.mmd` 做 MMD→TEX（补跑 tex，不重复 OCR） |
 | `read_literature(pages=...)` | 始终 PyPDF2 |
 | `read_literature` 无 pages | 有效缓存 → 读 `.mmd`；否则现场提取 |
-| `get_cached_content` | 读 JSON + 加载 `content_mmd` / `content_tex` |
+| `get_cached_content` | 读 JSON + 加载 `content_mmd` / `content_tex` / HTML / 源 TeX |
+| `ingest_source` | 优先本地 `.tex`，其次 HTML；不跑 OCR |
+| `draft_note_from_cache` | 在目标项目写 `.qmd` 骨架（不把全文 dump 进笔记） |
 
-**配额说明**：仅 **PDF→MMD** 消耗 Mathpix Snip OCR 配额；**MMD→TEX** 为本地转换，可重复执行。缓存目录只保留 `.mmd` 与解压后的 `.tex`（不生成 html/docx）。
+**配额说明**：仅 **PDF→MMD** 消耗 Mathpix Snip OCR 配额；**MMD→TEX** 为本地转换，可重复执行。HTML 快照与 arXiv `.tex` 附件走 `ingest_source`，**不消耗** OCR 配额。
+
+### HTML / arXiv TeX
+
+BBT `file` 字段可含 HTML 与 `.tex`。`resolve_citekey` 现返回 `html_path` / `tex_path`。`ingest_source` 优先复制 `.tex` 为 `{citekey}-literature.src.tex`，否则把 HTML 转为 `{citekey}-literature.html.md`。若只有 PDF，再使用 `extract_to_cache`。
 
 **不推荐**：`mpx convert pdf tex`（实测常产出无效 `{}` zip）；请始终走 MMD 中转。
 

@@ -1,5 +1,5 @@
 ---
-description: Literature workflow — dual MCP (literature + zoteus), protect bib exports, write notes to literature/notes/
+description: Literature workflow — this Quarto project is a delivery target of the literature-llm factory
 globs:
   - "**/*.qmd"
   - "literature/**"
@@ -9,22 +9,25 @@ alwaysApply: true
 
 # Literature Workflow Rules
 
+This project **receives** structured notes from the literature-llm factory. Canonical notes live here.
+
 ## Dual MCP
 
 | Task | MCP |
 |------|-----|
-| PDF / cache | **literature** |
+| PDF / cache / HTML / TeX | **literature** (pass `target` matching this project) |
 | Project bib search | **literature** |
 | Semantic search / Zotero highlights | **zoteus** |
-| Quarto notes | `literature/notes/{citekey}.qmd` |
-| Zotero short note + tags | **zoteus** |
+| Quarto notes | `literature/notes/{citekey}.qmd` **in this repo** |
+| Zotero short note + tags | **zoteus** (include this `.qmd` path) |
 
 PDFs are local only; use literature MCP for PDF bytes.
 
 ## Literature MCP tools
 
-- `resolve_citekey`, `read_literature`, `search_bib`, `list_project_references`
-- `extract_to_cache`, `get_cached_content`, `convert_cached_to_tex`, `check_mpx_auth`
+- `resolve_delivery_target`, `list_delivery_targets`, `list_collection_queue`
+- `resolve_citekey`, `read_literature`, `search_bib`, `list_project_references` (optional `target`)
+- `extract_to_cache`, `get_cached_content`, `ingest_source`, `draft_note_from_cache`, `deliver_note`
 - `bridge_citekey_to_zotero`, `compare_with_zotero_library`
 
 ## Bib protection
@@ -34,4 +37,5 @@ PDFs are local only; use literature MCP for PDF bytes.
 ## Notes
 
 - Structured analysis → `literature/notes/{citekey}.qmd` with Quarto front matter.
-- Zotero: raw highlights + short agent summary via zoteus dual-write.
+- Do not write long notes into the literature-llm factory repo.
+- Zotero: raw highlights + 1–3 sentence summary via zoteus dual-write, pointing at this file.

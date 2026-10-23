@@ -32,7 +32,7 @@ description: "在 Cursor 中配置 Literature MCP Server"
         "LITERATURE_PROJECT_ROOT": "D:/github-follow/literature-llm",
         "LITERATURE_CACHE_DIR": "D:/github-follow/literature-llm/literature/cache",
         "UV_CACHE_DIR": "D:/github-follow/literature-llm/.uv-cache",
-        "ZOTERO_API_KEY": "<与 zoteus 相同 Key；bridge Cloud 回退>"
+        "ZOTERO_API_KEY": "<与 zoteus 相同 Key；Cloud 回退>"
       }
     },
     "zoteus": {
@@ -49,40 +49,16 @@ description: "在 Cursor 中配置 Literature MCP Server"
 }
 ```
 
-**其他 Quarto 项目（仅 literature）：**
-
-```json
-{
-  "mcpServers": {
-    "literature": {
-      "command": "uv",
-      "args": [
-        "--directory",
-        "D:/github-follow/literature-llm",
-        "run",
-        "python",
-        "-m",
-        "literature_mcp"
-      ],
-      "env": {
-        "LITERATURE_PROJECT_ROOT": "D:/github-follow/causality-guide",
-        "LITERATURE_CACHE_DIR": "D:/github-follow/causality-guide/literature/cache",
-        "ZOTERO_PDF_BASE": "D:/gdriver/zotero-local",
-        "UV_CACHE_DIR": "D:/github-follow/literature-llm/.uv-cache"
-      }
-    }
-  }
-}
-```
-
-换 Quarto 项目时，只需修改 `LITERATURE_PROJECT_ROOT` 与 `LITERATURE_CACHE_DIR`。
+**科研 Quarto 项目：** 不要再改 `LITERATURE_PROJECT_ROOT` 去切项目。把科研项目登记进工厂 [`literature/targets.yml`](../workflow/factory-delivery.qmd)，Agent 使用 `target` 参数。`LITERATURE_PROJECT_ROOT` 保持指向 literature-llm 工厂。`ZOTERO_PDF_BASE` 仍可用于链接附件重映射。
 
 ### 环境变量说明
 
 | 变量 | 必填 | 说明 |
 |------|------|------|
-| `LITERATURE_PROJECT_ROOT` | **推荐** | Quarto 项目根；自动加载 `bib/*.bib` 下**全部**文件 |
-| `LITERATURE_CACHE_DIR` | 否 | PDF 缓存目录；未设置时推断为 `{project}/literature/cache/` |
+| `LITERATURE_PROJECT_ROOT` | **推荐** | **工厂**根目录（本仓库）；自动加载工厂 `bib/*.bib` |
+| `LITERATURE_CACHE_DIR` | 否 | 共享 OCR 缓存；未设置时为 `{factory}/literature/cache/` |
+| `LITERATURE_TARGETS_PATH` | 否 | 覆盖 `literature/targets.yml` 路径 |
+| `LITERATURE_DELIVERY_LOG` | 否 | 覆盖 `literature/delivery-log.json` |
 | `LITERATURE_BIB_PATH` | 否 | 锁定单个 `.bib`（向后兼容；设置后**不会**自动搜其他 bib） |
 | `LITERATURE_BIB_PATHS` | 否 | 显式指定多个 bib，逗号或分号分隔 |
 | `ZOTERO_PDF_BASE` | 否 | 链接附件根目录，用于 PDF 路径前缀重映射（如 `D:/gdriver/zotero-local`） |
@@ -119,10 +95,15 @@ description: "在 Cursor 中配置 Literature MCP Server"
 | `get_cached_content` | 读取已缓存全文；多 bib 冲突时可传 `source_bib` |
 | `bridge_citekey_to_zotero` | citekey → Zotero `itemKey`（本地 API 优先） |
 | `compare_with_zotero_library` | Zotero 搜索命中与项目 bib 交叉对照 |
+| `list_delivery_targets` / `resolve_delivery_target` | 主题 → 科研 Quarto 项目 |
+| `deliver_note` / `list_delivery_log` | 笔记递送与工厂登记 |
+| `list_collection_queue` | 对照 bib / `.qmd` / Zotero 标签的未读队列 |
+| `ingest_source` | 优先 `.tex`，其次 HTML |
+| `draft_note_from_cache` | 在目标项目生成 `.qmd` 骨架 |
 
-PDF 全文提取的技术栈、缓存格式、能力边界与长期迭代路径见 **[PDF 全文提取](pdf-extraction.qmd)**。
+PDF 全文提取的技术栈、缓存格式、能力边界与长期迭代路径见 **[PDF 全文提取](pdf-extraction.qmd)**。工厂路由见 **[工厂递送](../workflow/factory-delivery.qmd)**。
 
-所有工具均支持可选参数 `bib_path`，用于在 citekey 冲突或只需查特定 bib 时精确指定。
+所有 bib 工具支持可选参数 `bib_path` 与 `target`。
 
 ## 多 bib 项目
 
@@ -167,7 +148,7 @@ powershell -File scripts/run-tests.ps1
 
 1. 将 `AGENTS.template.md` 重命名为 `AGENTS.md`
 2. 在 Zotero 导出 Collection 到 `bib/`
-3. 在 `~/.cursor/mcp.json` 设置 `LITERATURE_PROJECT_ROOT` 指向该项目
+3. 在工厂 `literature/targets.yml` 登记该项目；`~/.cursor/mcp.json` 的 `LITERATURE_PROJECT_ROOT` **保持指向工厂**
 
 无需在 MCP 配置中逐一列出每个 `.bib` 文件。
 

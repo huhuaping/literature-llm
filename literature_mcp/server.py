@@ -31,9 +31,24 @@ from literature_mcp.project_config import (  # noqa: E402
     discover_bib_paths,
     discover_cache_dir,
 )
+from literature_mcp.delivery import (  # noqa: E402
+    append_delivery_log,
+    deliver_note as _deliver_note_impl,
+    list_delivery_log as _list_delivery_log_impl,
+    list_delivery_targets as _list_targets_impl,
+    list_note_queue,
+    lookup_target,
+    resolve_delivery_target as _resolve_target_impl,
+)
+from literature_mcp.source_ingest import (  # noqa: E402
+    draft_note_from_cache as _draft_note_impl,
+    ingest_source as _ingest_source_impl,
+)
 from literature_mcp.zotero_bridge import (  # noqa: E402
     bridge_citekey_to_zotero as _bridge_citekey_impl,
     compare_with_project_bib,
+    find_collection_local,
+    list_zotero_collection_items_local,
     search_zotero_cloud,
     search_zotero_local,
 )
@@ -44,7 +59,17 @@ mcp = FastMCP(
 )
 
 
-def _bib_paths(bib_path: str | None = None) -> list[str]:
+def _bib_paths(bib_path: str | None = None, target: str | None = None) -> list[str]:
+    if target:
+        found, error = lookup_target(target)
+        if error or found is None:
+            raise ValueError(error or f"Unknown delivery target: {target}")
+        if bib_path:
+            return discover_bib_paths(bib_path)
+        paths = found.bib_paths()
+        if not paths:
+            raise ValueError(f"No bib files found for delivery target {found.id!r}")
+        return paths
     return discover_bib_paths(bib_path)
 
 
@@ -66,6 +91,14 @@ def _sidecar_mmd(citekey: str, source_bib: str | None = None) -> Path:
 
 def _sidecar_tex(citekey: str, source_bib: str | None = None) -> Path:
     return _cache_dir() / f"{cache_stem(citekey, source_bib)}.tex"
+
+
+def _sidecar_html_md(citekey: str, source_bib: str | None = None) -> Path:
+    return _cache_dir() / f"{cache_stem(citekey, source_bib)}.html.md"
+
+
+def _sidecar_src_tex(citekey: str, source_bib: str | None = None) -> Path:
+    return _cache_dir() / f"{cache_stem(citekey, source_bib)}.src.tex"
 
 
 def _legacy_cache_file(citekey: str, source_bib: str | None = None) -> Path | None:
@@ -109,12 +142,32 @@ def _legacy_sidecar_tex(citekey: str, source_bib: str | None, pdf_path: str | No
     return None
 
 
-def _resolve(citekey: str, bib_path: str | None = None) -> dict[str, Any]:
-    return resolve_citekey_multi(citekey, _bib_paths(bib_path), pdf_base=_pdf_base())
+def _resolve(
+    citekey: str,
+    bib_path: str | None = None,
+    target: str | None = None,
+) -> dict[str, Any]:
+    try:
+        paths = _bib_paths(bib_path, target)
+    except ValueError as exc:
+        return {
+            "success": False,
+            "citekey": citekey,
+            "target": target,
+            "error": str(exc),
+        }
+    result = resolve_citekey_multi(citekey, paths, pdf_base=_pdf_base())
+    if target:
+        result["delivery_target"] = target
+    return result
 
 
-def _resolve_pdf(citekey: str, bib_path: str | None = None) -> dict[str, Any]:
-    resolved = _resolve(citekey, bib_path)
+def _resolve_pdf(
+    citekey: str,
+    bib_path: str | None = None,
+    target: str | None = None,
+) -> dict[str, Any]:
+    resolved = _resolve(citekey, bib_path, target)
     if not resolved.get("success"):
         return resolved
 
@@ -228,6 +281,30 @@ def _enrich_payload(payload: dict[str, Any]) -> dict[str, Any]:
     tex_path = payload.get("content_tex_path")
     if isinstance(tex_path, str) and Path(tex_path).is_file() and "content_tex" not in payload:
         payload["content_tex"] = Path(tex_path).read_text(encoding="utf-8", errors="replace")
+
+    html_md = payload.get("content_html_md_path")
+    if not isinstance(html_md, str) or not Path(html_md).is_file():
+        citekey = payload.get("citekey")
+        source_bib = payload.get("source_bib") if isinstance(payload.get("source_bib"), str) else None
+        if isinstance(citekey, str):
+            candidate = _sidecar_html_md(citekey, source_bib)
+            if candidate.is_file():
+                html_md = str(candidate)
+    if isinstance(html_md, str) and Path(html_md).is_file() and "content_html_md" not in payload:
+        payload["content_html_md_path"] = html_md
+        payload["content_html_md"] = Path(html_md).read_text(encoding="utf-8", errors="replace")
+
+    src_tex = payload.get("content_src_tex_path")
+    if not isinstance(src_tex, str) or not Path(src_tex).is_file():
+        citekey = payload.get("citekey")
+        source_bib = payload.get("source_bib") if isinstance(payload.get("source_bib"), str) else None
+        if isinstance(citekey, str):
+            candidate = _sidecar_src_tex(citekey, source_bib)
+            if candidate.is_file():
+                src_tex = str(candidate)
+    if isinstance(src_tex, str) and Path(src_tex).is_file() and "content_src_tex" not in payload:
+        payload["content_src_tex_path"] = src_tex
+        payload["content_src_tex"] = Path(src_tex).read_text(encoding="utf-8", errors="replace")
     return payload
 
 
@@ -275,11 +352,19 @@ def _write_cache_index(
 
 
 @mcp.tool()
-def resolve_citekey(citekey: str, bib_path: str | None = None) -> dict[str, Any]:
-    """Resolve a citekey to metadata and a local PDF path."""
-    result = _resolve(citekey, bib_path)
+def resolve_citekey(
+    citekey: str,
+    bib_path: str | None = None,
+    target: str | None = None,
+) -> dict[str, Any]:
+    """Resolve a citekey to metadata and a local PDF/HTML/TeX path."""
+    try:
+        paths = _bib_paths(bib_path, target)
+    except ValueError as exc:
+        return {"success": False, "citekey": citekey, "target": target, "error": str(exc)}
+    result = _resolve(citekey, bib_path, target)
     if result.get("success"):
-        result["bib_paths"] = _bib_paths(bib_path)
+        result["bib_paths"] = paths
     return result
 
 
@@ -288,9 +373,10 @@ def read_literature(
     citekey: str,
     pages: list[int] | None = None,
     bib_path: str | None = None,
+    target: str | None = None,
 ) -> dict[str, Any]:
     """Read PDF content for a citekey."""
-    resolved = _resolve_pdf(citekey, bib_path)
+    resolved = _resolve_pdf(citekey, bib_path, target)
     if not resolved.get("success"):
         return resolved
 
@@ -349,9 +435,13 @@ def search_bib(
     query: str,
     limit: int = 20,
     bib_path: str | None = None,
+    target: str | None = None,
 ) -> dict[str, Any]:
     """Search project bib entries by citekey, title, author, or keywords."""
-    paths = _bib_paths(bib_path)
+    try:
+        paths = _bib_paths(bib_path, target)
+    except ValueError as exc:
+        return {"success": False, "query": query, "target": target, "error": str(exc)}
     if len(paths) == 1:
         resolver = BibResolver(paths[0])
         matches = resolver.search(query)[:limit]
@@ -376,9 +466,15 @@ def search_bib(
 
 
 @mcp.tool()
-def list_project_references(bib_path: str | None = None) -> dict[str, Any]:
+def list_project_references(
+    bib_path: str | None = None,
+    target: str | None = None,
+) -> dict[str, Any]:
     """List all citekeys in the project bib file(s)."""
-    paths = _bib_paths(bib_path)
+    try:
+        paths = _bib_paths(bib_path, target)
+    except ValueError as exc:
+        return {"success": False, "target": target, "error": str(exc)}
     if len(paths) == 1:
         resolver = BibResolver(paths[0])
         citekeys = [
@@ -426,9 +522,13 @@ def check_mpx_auth() -> dict[str, Any]:
 
 
 @mcp.tool()
-def extract_to_cache(citekey: str, bib_path: str | None = None) -> dict[str, Any]:
+def extract_to_cache(
+    citekey: str,
+    bib_path: str | None = None,
+    target: str | None = None,
+) -> dict[str, Any]:
     """Extract PDF to cached .mmd (mpx OCR) and .tex (local mmd export); PyPDF2 fallback if mpx fails."""
-    resolved = _resolve_pdf(citekey, bib_path)
+    resolved = _resolve_pdf(citekey, bib_path, target)
     if not resolved.get("success"):
         return resolved
 
@@ -490,9 +590,13 @@ def extract_to_cache(citekey: str, bib_path: str | None = None) -> dict[str, Any
 
 
 @mcp.tool()
-def convert_cached_to_tex(citekey: str, bib_path: str | None = None) -> dict[str, Any]:
+def convert_cached_to_tex(
+    citekey: str,
+    bib_path: str | None = None,
+    target: str | None = None,
+) -> dict[str, Any]:
     """Convert cached .mmd to flat .tex via mpx export (no OCR quota; requires prior extract_to_cache)."""
-    resolved = _resolve_pdf(citekey, bib_path)
+    resolved = _resolve_pdf(citekey, bib_path, target)
     if not resolved.get("success"):
         return resolved
 
@@ -580,9 +684,10 @@ def get_cached_content(citekey: str, source_bib: str | None = None) -> dict[str,
 def bridge_citekey_to_zotero(
     citekey: str,
     bib_path: str | None = None,
+    target: str | None = None,
 ) -> dict[str, Any]:
     """Map a project citekey to a Zotero itemKey (local API first, Cloud fallback)."""
-    resolved = _resolve(citekey, bib_path)
+    resolved = _resolve(citekey, bib_path, target)
     if not resolved.get("success"):
         return resolved
     fields = resolved.get("fields") or {}
@@ -598,9 +703,13 @@ def compare_with_zotero_library(
     query: str,
     bib_path: str | None = None,
     limit: int = 10,
+    target: str | None = None,
 ) -> dict[str, Any]:
     """Search Zotero and cross-reference hits with project bib citekeys (by DOI/title)."""
-    paths = _bib_paths(bib_path)
+    try:
+        paths = _bib_paths(bib_path, target)
+    except ValueError as exc:
+        return {"success": False, "query": query, "target": target, "error": str(exc)}
     if len(paths) == 1:
         resolver = BibResolver(paths[0])
         project_rows = [
@@ -625,3 +734,167 @@ def compare_with_zotero_library(
     if not zotero.get("success"):
         comparison["zotero_error"] = zotero.get("error")
     return comparison
+
+
+@mcp.tool()
+def list_delivery_targets() -> dict[str, Any]:
+    """List configured research Quarto projects that receive literature notes."""
+    return _list_targets_impl()
+
+
+@mcp.tool()
+def resolve_delivery_target(query: str) -> dict[str, Any]:
+    """Resolve a topic, collection name, or project path to a delivery target."""
+    return _resolve_target_impl(query)
+
+
+@mcp.tool()
+def deliver_note(
+    citekey: str,
+    target: str,
+    source_path: str | None = None,
+    overwrite: bool = False,
+    zotero_item_key: str | None = None,
+) -> dict[str, Any]:
+    """Copy a note into a research project's literature/notes (canonical store)."""
+    return _deliver_note_impl(
+        citekey,
+        target,
+        source_path=source_path,
+        overwrite=overwrite,
+        zotero_item_key=zotero_item_key,
+    )
+
+
+@mcp.tool()
+def list_delivery_log(
+    target: str | None = None,
+    citekey: str | None = None,
+    limit: int = 50,
+) -> dict[str, Any]:
+    """Read the factory delivery log (citekey, target, note path, timestamp)."""
+    return _list_delivery_log_impl(target=target, citekey=citekey, limit=limit)
+
+
+@mcp.tool()
+def list_collection_queue(
+    target: str,
+    summarized_tag: str = "summarized",
+) -> dict[str, Any]:
+    """Compare a target project's bib/notes with optional Zotero collection tags."""
+    found, error = lookup_target(target)
+    if error or found is None:
+        return {"success": False, "target": target, "error": error}
+    zotero_rows: list[dict[str, Any]] | None = None
+    zotero_meta: dict[str, Any] = {"available": False}
+    if found.zotero_collection:
+        matched = find_collection_local(found.zotero_collection)
+        if matched.get("success"):
+            collection = matched.get("collection") or {}
+            items = list_zotero_collection_items_local(str(collection.get("key") or ""))
+            if items.get("success"):
+                zotero_rows = items.get("results") or []
+                zotero_meta = {
+                    "available": True,
+                    "collection_key": collection.get("key"),
+                    "collection_name": collection.get("name"),
+                    "item_count": items.get("count"),
+                }
+            else:
+                zotero_meta = {
+                    "available": False,
+                    "error": items.get("error"),
+                    "collection_key": collection.get("key"),
+                }
+        else:
+            zotero_meta = {"available": False, "error": matched.get("error")}
+    queue = list_note_queue(
+        target,
+        zotero_rows=zotero_rows,
+        summarized_tag=summarized_tag,
+    )
+    queue["zotero"] = zotero_meta
+    return queue
+
+
+@mcp.tool()
+def ingest_source(
+    citekey: str,
+    bib_path: str | None = None,
+    target: str | None = None,
+) -> dict[str, Any]:
+    """Ingest HTML snapshot or arXiv .tex if present; PDF OCR remains extract_to_cache."""
+    resolved = _resolve(citekey, bib_path, target)
+    if not resolved.get("success"):
+        return resolved
+    fields = resolved.get("fields") or {}
+    if not isinstance(fields, dict):
+        fields = {}
+    source_bib = resolved.get("source_bib")
+    source_bib_str = source_bib if isinstance(source_bib, str) else None
+    result = _ingest_source_impl(
+        citekey=citekey,
+        fields=fields,
+        source_bib=source_bib_str,
+        pdf_base=_pdf_base(),
+        cache_dir=_cache_dir(),
+    )
+    result["html_path"] = resolved.get("html_path")
+    result["tex_path"] = resolved.get("tex_path")
+    result["pdf_path"] = resolved.get("pdf_path")
+    return result
+
+
+@mcp.tool()
+def draft_note_from_cache(
+    citekey: str,
+    target: str,
+    overwrite: bool = False,
+    bib_path: str | None = None,
+    zotero_item_key: str | None = None,
+) -> dict[str, Any]:
+    """Write a structured .qmd skeleton into the target project's notes directory."""
+    found, error = lookup_target(target)
+    if error or found is None:
+        return {"success": False, "citekey": citekey, "target": target, "error": error}
+    resolved = _resolve(citekey, bib_path, target)
+    if not resolved.get("success"):
+        return resolved
+    fields = resolved.get("fields") or {}
+    if not isinstance(fields, dict):
+        fields = {}
+    source_bib = resolved.get("source_bib")
+    source_bib_str = source_bib if isinstance(source_bib, str) else None
+    cache_payload: dict[str, Any] | None = None
+    located = _locate_cache_file(citekey, source_bib_str)
+    if located.get("success"):
+        cache_payload = json.loads(located["cache_file"].read_text(encoding="utf-8"))
+        cache_payload = _enrich_payload(cache_payload)
+    dest = found.note_path(citekey)
+    drafted = _draft_note_impl(
+        citekey=citekey,
+        dest=dest,
+        fields=fields,
+        target_id=found.id,
+        source_bib=source_bib_str,
+        zotero_item_key=zotero_item_key,
+        cache_payload=cache_payload,
+        overwrite=overwrite,
+    )
+    if drafted.get("success") and not drafted.get("already_present"):
+        append_delivery_log(
+            {
+                "citekey": citekey,
+                "target": found.id,
+                "note_path": str(dest),
+                "zotero_item_key": zotero_item_key,
+                "status": "draft",
+                "source_path": "draft_note_from_cache",
+            }
+        )
+    drafted["target"] = found.id
+    drafted["zotero_hint"] = (
+        "Fill the .qmd, then use zoteus zotero_create_items (short note + path) "
+        f"and tags {found.tags or ['summarized', 'agent-reviewed']}."
+    )
+    return drafted

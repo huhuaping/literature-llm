@@ -4,14 +4,17 @@ title: "项目模板"
 
 ## quarto-academic-project
 
-最小学术写作项目 scaffold，位于 `templates/quarto-academic-project/`。
+最小学术写作项目 scaffold，位于 `templates/quarto-academic-project/`。复制后该目录是工厂的**递送目标**（笔记主库在此）。
 
 ### 使用方法
 
 1. 复制模板目录和文件到你的 Quarto 项目根目录
-2. 将 `AGENTS.template.md` 重命名为 `AGENTS.md`，填写项目根路径与 MCP 环境变量
-3. 在 Zotero 将各 Collection 导出到 `bib/`（可多个 `.bib`，Better BibTeX + Keep updated）
-4. 在 `_quarto.yml` 配置 `bibliography`（单个或多个 bib，见下方示例）
+2. 将 `AGENTS.template.md` 重命名为 `AGENTS.md`，填写项目根路径
+3. 在 Zotero 将对应 Collection 导出到该项目 `bib/`（Better BibTeX + Keep updated）
+4. 在工厂 `literature/targets.yml` 登记 `project_root` / `bib` / `zotero_collection`
+5. 在 `_quarto.yml` 配置 `bibliography`
+
+`LITERATURE_PROJECT_ROOT` 指向工厂（literature-llm），不要改成这个科研项目。详见 [工厂递送](docs/workflow/factory-delivery.qmd)。
 
 **Quarto 单 bib：**
 

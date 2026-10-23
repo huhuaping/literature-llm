@@ -1,0 +1,18 @@
+defaults:
+  notes_subdir: literature/notes
+  cache_policy: factory_shared
+targets:
+  dea:
+    project_root: "D:/research/dea-paper"
+    bib: bib/dea.bib
+    zotero_collection: "DEA"
+    tags:
+      - topic:dea
+      - agent-reviewed
+  endogeneity:
+    project_root: "D:/research/endogeneity"
+    bib: bib/endogeneity.bib
+    zotero_collection: "Endogeneity"
+    tags:
+      - topic:endogeneity
+      - agent-reviewed

@@ -5,23 +5,23 @@ description: "Cursor IDE + Zotero + Quarto 文献知识管理与应用"
 
 ## 概述
 
-本仓库是 **Cursor Agent + Zotero（本地 PDF）+ Quarto project** 文献工作流的工具与文档中心：
+本仓库是 **Cursor Agent + Zotero（本地 PDF）+ Quarto** 文献工作流的**工厂**：文档站、MCP 源码、OCR cache、按主题递送到各科研 Quarto 项目。
 
 1. **Quarto 文档站** — 工作流、MCP 配置、常见问题、风险与运维
-2. **literature MCP** — citekey → PDF / cache（10 工具，含 Zotero 桥接）
-3. **Zoteus MCP（可选）** — 全库语义搜索、Zotero 笔记双写
-4. **项目模板** — `templates/quarto-academic-project/`
+2. **literature MCP** — citekey → PDF / cache / HTML / TeX，以及递送路由
+3. **Zoteus MCP（可选）** — 全库语义搜索、Zotero 笔记双写（Zotero 10 本地写优先）
+4. **项目模板** — `templates/quarto-academic-project/`（科研项目是笔记主库）
 
 ## 核心链路
 
 ```
-Zotero → Better BibTeX → bib/*.bib → @citekey (Quarto)
+Zotero collection → Better BibTeX → 科研项目 bib/*.bib → @citekey
                               ↓
-                    literature MCP → PDF / cache 全文
+                    literature MCP（工厂）→ PDF / cache / HTML / TeX
                               ↓
-                    Zoteus MCP → 语义搜索 / 高亮 / 写 note
+                    科研 Quarto 项目 literature/notes/{citekey}.qmd
                               ↓
-                    literature/notes/{citekey}.qmd
+                    Zoteus → 短评 + 标签 + .qmd 路径
 ```
 
 Cloud 同步 metadata 与笔记；**PDF 仅本地**，经 bib `file` 字段读取。
@@ -44,14 +44,14 @@ Cloud 同步 metadata 与笔记；**PDF 仅本地**，经 bib `file` 字段读�
 
 ### 2. 配置 Cursor MCP
 
-在 `~/.cursor/mcp.json` 注册 **`literature`**（必读 PDF / cache）与 **`zoteus`**（语义搜索 / 高亮 / Cloud 双写），并将 `LITERATURE_PROJECT_ROOT` 指向目标 Quarto 项目根。完整示例见 [MCP 配置](docs/mcp-setup/configuration.qmd) 与 [Zoteus 接入](docs/mcp-setup/zoteus.qmd)。
+在 `~/.cursor/mcp.json` 注册 **`literature`**（必读 PDF / cache）与 **`zoteus`**（语义搜索 / 高亮 / 笔记双写）。`LITERATURE_PROJECT_ROOT` 指向**工厂**（本仓库）；各科研项目登记在 `literature/targets.yml`。完整示例见 [MCP 配置](docs/mcp-setup/configuration.qmd)、[工厂递送](docs/workflow/factory-delivery.qmd) 与 [Zoteus 接入](docs/mcp-setup/zoteus.qmd)。
 
 **首次运行前检查清单：**
 
 - [ ] 本仓库已 `uv sync`；修改 MCP 代码或 `mcp.json` 后在 Cursor **Reload MCP**
 - [ ] 桌面 **Zotero 已启动**；Settings → Advanced → **Allow other applications to communicate with Zotero**
 - [ ] Mathpix：`mpx login` 或 `check_mpx_auth` 通过（首次 `extract_to_cache` 需要）
-- [ ] Zoteus：`ZOTERO_API_KEY` 已配置且含 **library + notes 写**权限；**建议 literature 与 zoteus 使用同一 Key**（bridge Cloud 回退）
+- [ ] Zoteus：`ZOTERO_API_KEY` 建议保留（标签 / 群组 / Cloud 回退）；Zotero 10 个人库 note 可走本地写
 - [ ] 首次全库语义搜索前：`zotero_index action:"build"`（大库需等待；可选 `npm i -g @huggingface/transformers` 提升语义质量）
 
 ### 3. 在 Agent 中使用双 MCP
@@ -64,8 +64,9 @@ Agent 根据你的自然语言指令自动选用 MCP；你只需在对话里写�
 | 项目 bib 内搜索 | **literature** | `search_bib`、`list_project_references` |
 | 全库语义搜索 | **zoteus** | `zotero_semantic_search` |
 | 读 Zotero 高亮 / 索引全文 | **zoteus** | `bridge_citekey_to_zotero` → `zotero_get_fulltext` |
-| 写结构化阅读笔记 | **Agent** | 直接写 `literature/notes/{citekey}.qmd` |
-| 写 Zotero 短评 / 标签 | **zoteus** | `zotero_create_items`、`zotero_manage_tags` |
+| 写结构化阅读笔记 | **Agent** | 写入 **目标科研项目** `literature/notes/{citekey}.qmd` |
+| 写 Zotero 短评 / 标签 | **zoteus** | `zotero_create_items`、`zotero_manage_tags`（Z10 本地写优先） |
+| 主题递送 / 未读队列 | **literature** | `resolve_delivery_target`、`list_collection_queue` |
 
 **可直接粘贴的 Agent 提示范例**（基于 test bib，由简到繁）：
 
@@ -75,7 +76,7 @@ Agent 根据你的自然语言指令自动选用 MCP；你只需在对话里写�
 
 **B+ — 双源阅读（推荐入门）：**
 
-> 阅读 `@mogstad2021a`：优先 `get_cached_content` 读 cache 全文；用 zoteus 桥接到 Zotero 条目，可选检索 "partial monotonicity"；更新 `literature/notes/mogstad2021a.qmd`（含 Quarto front matter）。
+> 阅读 `@mogstad2021a`：优先 `get_cached_content`；用 zoteus 桥接；若已配置 `targets.yml` 则写入 **目标项目** `literature/notes/mogstad2021a.qmd`，否则可写本仓库验收笔记。
 
 **D — 语义搜索 + bib 对照：**
 
@@ -83,7 +84,7 @@ Agent 根据你的自然语言指令自动选用 MCP；你只需在对话里写�
 
 **B++ — 双写（需 zoteus + API Key）：**
 
-> 在完成 `literature/notes/mogstad2021a.qmd` 后，于 Zotero 父条目下创建 1–3 句短评子 note（含 `.qmd` 路径），并添加标签 `summarized`、`agent-reviewed`。
+> 在完成目标项目 `literature/notes/mogstad2021a.qmd` 后，于 Zotero 父条目下创建 1–3 句短评子 note（含该 `.qmd` 绝对路径），并添加标签 `summarized`、`agent-reviewed`。
 
 Agent 内部典型调用链见 [双 MCP 工作流](docs/workflow/dual-mcp.qmd)；Phase 2 完整验收记录见 [`literature/notes/mogstad2021a.qmd`](literature/notes/mogstad2021a.qmd)。
 
@@ -97,7 +98,7 @@ Agent 内部典型调用链见 [双 MCP 工作流](docs/workflow/dual-mcp.qmd)�
 | `literature/cache/{citekey}-literature.json` | 元数据 sidecar（提取时间、页数、backend） |
 | `literature/cache/{citekey}-literature.mmd` | mpx OCR 全文（或 PyPDF2 回退文本） |
 | `literature/cache/{citekey}-literature.tex` | 可选；由 MMD 本地转换的扁平 TeX |
-| `literature/notes/{citekey}.qmd` | Agent 写的结构化笔记；含 `title`、`date`、`citekey` 等 front matter |
+| `literature/notes/{citekey}.qmd` | 目标科研项目中的结构化笔记（工厂 `literature/notes/` 仅验收夹具） |
 
 `cache/` 与 `notes/` 默认已在 `.gitignore`——提交前自行决定是否纳入版本控制。CLI 快速验证：`uv run python bib_resolver.py resolve mogstad2021a --bib bib/literature-test.bib`。
 
@@ -119,10 +120,10 @@ PDF **仅存本地**，Cloud 上**看不到 PDF 附件**——这是设计如此
 
 ### 6. 新手提示
 
-- **先读本仓库再迁项目**：用 `literature-test.bib` 三条 citekey 跑通 B+ / B++，再改 `LITERATURE_PROJECT_ROOT` 指向你的 Quarto 项目。
-- **@citekey 写在对话里即可**：不必手动调用 MCP；`.cursor/rules/` 与 `AGENTS.md` 会引导 Agent 选对工具。
+- **先读本仓库再迁项目**：用 `literature-test.bib` 三条 citekey 跑通 B+ / B++，再在 `literature/targets.yml` 登记科研项目；`LITERATURE_PROJECT_ROOT` 保持指向工厂。
+- **@citekey 写在对话里即可**：不必手动调用 MCP；说出主题名时 Agent 应先 `resolve_delivery_target`。
 - **读全文优先 cache**：已有 `{citekey}-literature.mmd` 时让 Agent 用 `get_cached_content`，避免重复消耗 mpx OCR 配额。
 - **无 DOI 条目**（如 `wanghaiyan2020`）：citekey 桥接可能需 title + author 模糊搜索，必要时人工确认 `itemKey`。
 - **禁止 Agent 删除文献**：规则中明确不得调用 `zotero_delete_items`。
 
-更多细节：[风险与运维](docs/workflow/risks-and-ops.qmd) · [双 MCP 工作流](docs/workflow/dual-mcp.qmd) · [常见问题](nav-faq.qmd)（Cloud 全文、附件同步、双写 note）
+更多细节：[工厂递送](docs/workflow/factory-delivery.qmd) · [Zotero 10](docs/workflow/zotero-10.qmd) · [风险与运维](docs/workflow/risks-and-ops.qmd) · [双 MCP 工作流](docs/workflow/dual-mcp.qmd) · [常见问题](nav-faq.qmd)

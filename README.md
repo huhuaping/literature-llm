@@ -1,11 +1,11 @@
 ﻿# Literature LLM
 
-Cursor IDE + Zotero（本地 PDF）+ Quarto 文献工作流：**literature MCP**（citekey → PDF/cache）+ 可选 **Zoteus MCP**（语义搜索、Zotero 双写）。
+Cursor IDE + Zotero（本地 PDF）+ Quarto 文献**工厂**：citekey → PDF/cache/HTML/TeX，按主题把 `.qmd` 笔记递送到科研项目，并用 Zoteus 回写短评。
 
 ## 仓库角色
 
 1. **Quarto 文档站** — 工作流、MCP 配置、风险与运维
-2. **literature MCP** — 10 个工具：bib 解析、PDF/cache、Zotero 桥接
+2. **literature MCP** — bib 解析、PDF/cache、HTML/TeX ingest、递送路由、Zotero 桥接
 3. **项目模板** — `templates/quarto-academic-project/`
 
 ## 快速开始
@@ -37,16 +37,18 @@ Cursor IDE + Zotero（本地 PDF）+ Quarto 文献工作流：**literature MCP**
 }
 ```
 
-省略 `LITERATURE_BIB_PATH` 时自动加载 `bib/*.bib`。详见 [MCP 配置](docs/mcp-setup/configuration.qmd) 与 [双 MCP 工作流](docs/workflow/dual-mcp.qmd)。
+省略 `LITERATURE_BIB_PATH` 时自动加载工厂 `bib/*.bib`。科研项目登记在 `literature/targets.yml`。详见 [MCP 配置](docs/mcp-setup/configuration.qmd)、[工厂递送](docs/workflow/factory-delivery.qmd) 与 [双 MCP 工作流](docs/workflow/dual-mcp.qmd)。
 
-### literature MCP 工具（10）
+### literature MCP 工具
 
 | 工具 | 说明 |
 |------|------|
-| `resolve_citekey` | citekey → 元数据 + PDF 路径 |
+| `resolve_citekey` | citekey → 元数据 + PDF/HTML/TeX 路径（可选 `target`） |
 | `read_literature` / `get_cached_content` | PDF 正文（cache 优先） |
 | `extract_to_cache` / `convert_cached_to_tex` | mpx OCR + TeX 侧车 |
+| `ingest_source` / `draft_note_from_cache` | HTML/TeX ingest；目标项目 `.qmd` 骨架 |
 | `search_bib` / `list_project_references` | 项目 bib 搜索 |
+| `list_delivery_targets` / `deliver_note` / `list_collection_queue` | 工厂路由与未读队列 |
 | `check_mpx_auth` | Mathpix 全局凭证 |
 | `bridge_citekey_to_zotero` | citekey → Zotero itemKey |
 | `compare_with_zotero_library` | Zotero 命中 ↔ 项目 bib |
@@ -88,13 +90,14 @@ quarto preview
 literature-llm/
 ├── bib_resolver.py
 ├── literature_mcp/          # MCP server（含 zotero_bridge.py）
-├── tests/                   # 7 个测试模块
-├── scripts/run-tests.ps1    # 一键测试
+├── tests/                   # 单元测试
+├── scripts/run-tests.ps1
 ├── R/littr/
-├── docs/                    # Quarto 文档（含 risks-and-ops.qmd）
+├── docs/                    # 含 factory-delivery.qmd、zotero-10.qmd
 ├── literature/
 │   ├── cache/               # gitignore
-│   └── notes/               # Agent 笔记
+│   ├── notes/               # 工厂验收夹具（科研笔记在目标项目）
+│   └── targets.example.yml  # 复制为 targets.yml
 ├── templates/
 ├── AGENTS.md
 └── _quarto.yml

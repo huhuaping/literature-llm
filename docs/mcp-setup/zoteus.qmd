@@ -8,7 +8,7 @@ description: "全库语义搜索、Zotero 高亮读取与 Cloud 笔记双写"
 
 **literature-mcp** 以 Quarto 项目 `bib/` 为锚点（`@citekey` → 本地 PDF / cache）。
 
-**[Zoteus](https://github.com/oscardvs/zoteus)** 补充 Zotero 全库能力：语义搜索、读原生 annotations、通过 Cloud API 写短评/标签。
+**[Zoteus](https://github.com/oscardvs/zoteus)** 补充 Zotero 全库能力：语义搜索、读原生 annotations、写短评/标签（**Zotero 10 本地 API 写优先**，Cloud 回退）。
 
 双 MCP 编排见 **[双 MCP 工作流](../workflow/dual-mcp.qmd)**。
 
@@ -156,7 +156,7 @@ npx add-mcp @oscardvs/zoteus
 
 ### 前置条件
 
-- Zotero 7/8 桌面版**正在运行**（读 PDF 索引/高亮时）
+- Zotero **9 或 10** 桌面版**正在运行**（读 PDF 索引/高亮、本地写 note 时）
 - **Settings → Advanced → Allow other applications on this computer to communicate with Zotero**
 - 可选：`npm i -g @huggingface/transformers`（本地语义向量，`all-MiniLM-L6-v2`）
 - 可选：`npm i pdfjs-dist`（`zotero_get_fulltext precise_pages:true` 精确页码）
@@ -168,10 +168,10 @@ npx add-mcp @oscardvs/zoteus
 | 关键词搜索 | 本地 API（优先）/ Cloud | 否（本地） |
 | 语义搜索 | 本地索引 | 否 |
 | 读全文/高亮/段落 | Cloud 全文索引 + 本地检索 | 否（读）；见下文分离存储说明 |
-| 写 note / 标签 | **Cloud API** | **是** |
+| 写 note / 标签 | **Zotero 10 本地 API 优先**；否则 Cloud | 本地写 note 首次需桌面授权；Cloud 回退与标签/群组建议保留 Key |
 | BBT 导出 | 本地 API + BBT 插件 | 否 |
 
-本地 API **只读**；写入必须走 Cloud Web API v3。
+Zotero 9 本地 API **只读**，写入走 Cloud。Zotero 10+ 个人库支持本地写（`POST /api/local/authorize`）。literature MCP 本身仍只做读与递送；写 note 继续由 Zoteus 执行。详见 [Zotero 10 升级](../workflow/zotero-10.qmd)。
 
 ## 语义索引
 
@@ -203,8 +203,8 @@ list_project_references(bib_path="bib/literature-test.bib")
 | 全库语义搜索 | **Zoteus** |
 | 读 Zotero 段落 grounding | **Zoteus** `zotero_get_fulltext`（需 Sync full-text content） |
 | 读 PDF 全文主路径 | **literature** `get_cached_content` | 分离存储时 **always** |
-| 写 Quarto 结构化笔记 | Agent → `literature/notes/{citekey}.qmd` |
-| 写 Zotero 短评/标签 | **Zoteus**（Phase 2 双写） |
+| 写 Quarto 结构化笔记 | Agent → **目标科研项目** `literature/notes/{citekey}.qmd` |
+| 写 Zotero 短评/标签 | **Zoteus**（Z10 本地写优先） |
 
 ## 双写笔记约定
 
@@ -215,7 +215,7 @@ list_project_references(bib_path="bib/literature-test.bib")
 
 Agent 双写流程：
 
-1. 写 `literature/notes/mogstad2021a.qmd`
+1. 写目标项目 `literature/notes/mogstad2021a.qmd`（或 `draft_note_from_cache`）
 2. `zotero_search_items` → `itemKey`
 3. `zotero_create_items` 子 note + `zotero_manage_tags`（如 `summarized`）
 
@@ -227,18 +227,18 @@ Agent 双写流程：
 - [ ] `ZOTERO_API_KEY` 已填入 `mcp.json`
 - [ ] `zotero_index action:"build"` 完成
 - [ ] 语义搜索命中 `mogstad2021a`
-- [ ] `@mogstad2021a` 双源阅读 → `literature/notes/mogstad2021a.qmd`
-- [ ] Cloud 双写：Zotero 子 note + 标签；Web library 可见 note（无 PDF）
+- [ ] `@mogstad2021a` 双源阅读 → 目标项目或工厂验收 `literature/notes/mogstad2021a.qmd`
+- [ ] 双写：Zotero 子 note + 标签（Z10 可本地写；Web library 在 Data sync 后可见 note，无 PDF）
 
 ## 备选：完全本地写入
 
-若需零 Cloud，可安装 [zotero_write_api_plugin](https://github.com/akchan/zotero_write_api_plugin) + 配套 write MCP。**默认路径为 Cloud API Key**，见 [双 MCP 工作流](../workflow/dual-mcp.qmd)。
+Zotero 10 已提供原生本地写 API，一般**不必**再装 [zotero_write_api_plugin](https://github.com/akchan/zotero_write_api_plugin)。Zotero 9 若必须零 Cloud，仍可考虑该插件。升级步骤见 [Zotero 10](../workflow/zotero-10.qmd)。
 
 ## 环境变量
 
 | 变量 | 默认 | 说明 |
 |------|------|------|
-| `ZOTERO_API_KEY` | — | Cloud 认证；写 note/标签必填 |
+| `ZOTERO_API_KEY` | — | Cloud 认证；Z9 写 note 必填；Z10 仍建议保留（标签/群组/回退） |
 | `ZOTEUS_LOCAL` | `auto` | 本地 API 读路径 |
 | `ZOTEUS_EMBEDDINGS` | `local` | 语义搜索嵌入；`off` 退化为 BM25 |
 | `ZOTEUS_READ_ONLY` | `false` | `true` 时禁用所有写入工具 |

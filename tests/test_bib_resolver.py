@@ -42,6 +42,19 @@ class TestParseFileField(unittest.TestCase):
             r"D:\gdriver\zotero-local\AUTH\book.pdf",
         )
 
+    def test_html_and_tex_classified(self):
+        value = (
+            r"D\:\\zotero-store\\paper.html;"
+            r"D\:\\gdriver\\zotero-local\\paper.pdf;"
+            r"D\:\\arxiv\\main.tex"
+        )
+        from bib_resolver import resolve_attachments
+
+        attachments = resolve_attachments(value)
+        self.assertTrue(attachments["pdf"].endswith("paper.pdf"))
+        self.assertTrue(attachments["html"].endswith("paper.html"))
+        self.assertTrue(attachments["tex"].endswith("main.tex"))
+
 
 class TestResolveCitekeyIntegration(unittest.TestCase):
     def test_angrist2015_from_causality_guide(self):

@@ -11,12 +11,14 @@ description: "Cursor + Zotero + Quarto 文献知识工作流概览"
 1. Zotero 按主题 Collection，用 Better BibTeX 自动导出到**各科研项目** `bib/`
 2. Quarto 项目引用 `@citekey` 写正文
 3. Cursor Agent 通过工厂 MCP 读取 PDF/HTML/TeX，把结构化笔记写入该科研项目，并向 Zotero 回写短评
+4. 科研项目 qmd 里的新文献候选，由 Agent 按 DOI / arXiv id 写入对应 Zotero 子集合，再由 Better BibTeX 导出（见 [从 qmd 回灌到 Zotero](ingest-to-zotero.qmd)）
 
 ## 数据流
 
 ```mermaid
 flowchart LR
-    Zotero["Zotero 库"] --> BBT["Better BibTeX 导出"]
+    Qmd["科研项目 qmd 候选"] -->|"zotero_import"| Zotero["Zotero 子集合"]
+    Zotero --> BBT["Better BibTeX 导出"]
     BBT --> Bib["bib/*.bib"]
     Bib --> Quarto["Quarto @citekey"]
     Bib --> LitMCP["Literature MCP"]
@@ -57,6 +59,7 @@ Cloud Web library 同步条目 metadata 与笔记，**不含 PDF**；PDF 始终�
 
 ## 下一步
 
+- [从 qmd 回灌到 Zotero](ingest-to-zotero.qmd)
 - [工厂递送路由](factory-delivery.qmd)
 - [Zotero 10 升级](zotero-10.qmd)
 - [双 MCP 工作流](dual-mcp.qmd)

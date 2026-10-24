@@ -1,0 +1,104 @@
+---
+title: "从 qmd 回灌到 Zotero"
+date: "2026-10-24"
+description: "把科研项目 qmd 里的候选文献写入 Zotero 子集合，再由 Better BibTeX 导出到该项目的 bib"
+---
+
+## 在哪个项目里操作
+
+日常回灌在**拥有候选名单的科研 Quarto 项目**里做。Agent 读取该项目磁盘上的当前 qmd，并用 Zoteus 写入 Zotero。`literature` 与 `zoteus` 配在用户级 `~/.cursor/mcp.json`，工作项目里的对话可以直接调用。
+
+literature-llm 是工厂：保存本页规程，并在本机 `literature/targets.yml`（已 gitignore）登记项目路径。工厂不存放阅读名单，也不手改任何 `.bib`。
+
+Better BibTeX 的 **Keep updated** 仍是 `.bib` 的唯一写入者。回灌写的是 Zotero 条目；导出文件随后被插件重写。
+
+以《中国旱区农业技术发展报告2026》为例：
+
+| 角色 | 路径或名称 |
+|------|------------|
+| 对话所在仓库 | `D:/github/report-tech2026` |
+| 候选名单 | `paper/dea/research-design.qmd` 的 `## 相关文献` |
+| Zotero 父集合 | `agri-tech` |
+| DEA 子集合 / 导出 / target id | `dea` → `bib/dea.bib` → `report-tech2026-dea` |
+| 年份子集合 / 导出 / target id | `year2026` → `bib/year2026.bib` → `report-tech2026` |
+
+同一项目有多份导出时，用 **target id 或集合名** 指定路由。只给项目根目录时，工厂返回 `targets.yml` 里的第一条（这里是 `year2026`）。
+
+```mermaid
+flowchart LR
+  Qmd["科研项目 qmd 候选"] --> Agent["工作项目中的 Agent"]
+  Agent --> Zoteus["zotero_import 按标识符"]
+  Zoteus --> Sub["目标子集合"]
+  Sub --> BBT["Better BibTeX Keep updated"]
+  BBT --> Bib["该项目 bib/*.bib"]
+  Factory["工厂 targets.yml"] -.->|"事后解析 citekey"| Bib
+```
+
+桌面 Zotero 需开着，并在 Settings → Advanced 中允许其他程序连接。这样写入走本地 API，BBT 能看到新条目并重导。一次一篇，避免触发限流。
+
+## 每次回灌的范围
+
+qmd 会改，来源也不限于 arXiv，因此不写散文解析器，也不把名单抄进工厂。每次由你指定范围（某一小节，或整个相关文献节）。Agent 按当时文件重跑，并靠查重保持幂等。
+
+报告项目里，`### 检索到但本轮不列入阅读` **默认不收**。该节写明这些记录不要进库。从 qmd 删掉一条文献，不会从 Zotero 删除。退回只把条目标出集合或加标签，且要你明确说出。禁止调用 `zotero_delete_items`。
+
+## 标识符阶梯
+
+没有可解析标识符就不保存。按下面顺序取**一个**入库键：
+
+1. **DOI**：`10.…`，或 `https://doi.org/…`。Springer、Wiley 等出版商页面只用来核对这个 DOI，入库键仍是 DOI。
+2. **arXiv id**：如 `2404.14820`。链接或原文带 `v2` 时，用去掉版本号的短号。
+3. **ISBN**。
+
+`zotero_import` 的 `action: "by_identifier"` 对 DOI 和 arXiv 走内置解析（Crossref / OpenAlex，或 arXiv API），不依赖本机 translation server。
+
+Google Scholar 结果页、出版商站内搜索页，以及只有题名、没有 DOI 或 arXiv id 的条目：先用题名向 Crossref / OpenAlex 查找。唯一一条且题名、年份、作者都对得上时，用查到的 DOI 再调用 `by_identifier`。多条命中或对不上时，列出候选并停下来，不保存。
+
+`action: "by_url"` 只在 Zotero translation server（默认 `http://127.0.0.1:1969`）已启动、且 URL 是出版商文章页时使用。不用它抓 Scholar 结果页。
+
+## 写入子集合
+
+`collection_key` 必须是**正在被 BBT 导出的那个子集合**的 key，不是父集合。条目只放进父集合时，不会出现在该子集合导出的 `.bib` 里。
+
+用 `zotero_manage_collections` 按名称列出集合，核对父集合名称后再取子集合的 8 位 key。`save_to_library: true` 时把这个 key 传给 `zotero_import`。
+
+已在库中的条目：调用 `zotero_manage_collections` 的 `add_items`，使它属于该子集合。
+
+## 查重
+
+`check_duplicates: true`，且不设 `allow_duplicate`。匹配顺序是规范化 DOI，然后是题名加年份。已有条目则不另建一条，也不再写一条子 note。
+
+库很大时扫描最多 5000 条顶层条目。返回里的 `duplicateScan.complete` 为 false 时，把扫描范围告诉用户，再决定是否保存。
+
+## PDF 与短注
+
+| 来源 | PDF |
+|------|-----|
+| arXiv | 可附 `attach_url: "https://arxiv.org/pdf/{id}"`，文件进本机附件库 |
+| Springer、Wiley 及其他出版商 | 不自动下载。条目保留解析得到的 URL；PDF 由你在 Zotero 里另存或链接 |
+
+Cloud 不同步 PDF。桌面若开启「同步附件文件」，arXiv PDF 会计入存储配额。
+
+qmd 里的读法段落留在 qmd。首次入库只加一条短子 note：qmd 的绝对路径、小节标题，以及标签 `ingest:research-design`。qmd 后来改写时，不自动刷新这条 note。作者姓名仅在 qmd 写明「入库时核对」时，用 `zotero_update_item` 改正。
+
+## citekey
+
+不回写 qmd，不手改 `bib/`。citekey 由 BBT 在导出时生成，重名会加后缀。等 `bib/*.bib` 更新后（通常几秒到一两分钟），用 literature MCP 读出实际 citekey：
+
+```text
+search_bib(query="...", bib_path="D:/github/report-tech2026/bib/dea.bib")
+```
+
+已在 `targets.yml` 登记时，也可以 `resolve_citekey(citekey, target="report-tech2026-dea")` 或 `resolve_delivery_target("dea")`。年份集合用 `target="report-tech2026"` 或 `resolve_delivery_target("year2026")`。工厂在未传 `target` 时只搜索工厂自己的 `bib/*.bib`。
+
+## 可粘贴的指令
+
+在科研项目的对话里：
+
+> 把 `paper/dea/research-design.qmd` 里 `### 零值与测量缺洞` 的文献回灌到 Zotero 子集合 dea（父集合 agri-tech）。跳过「检索到但本轮不列入阅读」。先查重；没有 DOI 或 arXiv id 的先核对再问我。不要改 qmd，不要改 bib。
+
+## 相关页面
+
+- [工作流总览](overview.qmd)
+- [工厂递送路由](factory-delivery.qmd)
+- [Agent 双写与 note 同步](../faq/agent-dual-write.qmd)

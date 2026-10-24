@@ -59,6 +59,8 @@ Phase 2 验收记录见 [`literature/notes/mogstad2021a.qmd`](../../literature/n
 | mpx OCR 配额耗尽 | `extract_to_cache` 回退 PyPDF2 | `check_mpx_auth`；优先已有 cache |
 | `uv` 全局 cache 冲突（Windows） | `uv run` 失败 | 设 `UV_CACHE_DIR` 到项目 `.uv-cache`（见 mcp.json 示例） |
 | 升 Zotero 10 而 BBT 未先更新 | citekey / `file` 导出中断 | 先更新 BBT，用 test bib 验收；失败则回退。见 [Zotero 10](zotero-10.qmd) |
+| Zotero 运行中复制 `zotero.sqlite` | 副本可能损坏，恢复后库打不开 | 完全退出后再复制整个数据目录。Agent 不复制数据库。见 [从 qmd 回灌到 Zotero](ingest-to-zotero.qmd) |
+| 把 Cloud 或 `bib/*.bib` 当作整库备份 | 误删会经同步传播；bib 不含 PDF、高亮和子 note | 整库存档是退出后的数据目录副本。Cloud 与 Keep updated 的 bib 只作对照 |
 
 ---
 

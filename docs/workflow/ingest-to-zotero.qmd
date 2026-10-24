@@ -1,7 +1,7 @@
 ---
 title: "从 qmd 回灌到 Zotero"
 date: "2026-10-24"
-description: "把科研项目 qmd 里的候选文献写入 Zotero 子集合，再由 Better BibTeX 导出到该项目的 bib"
+description: "把科研项目 qmd 里的候选文献写入 Zotero 子集合，并在写入前留下可回退的集合快照"
 ---
 
 ## 在哪个项目里操作
@@ -36,6 +36,41 @@ flowchart LR
 
 桌面 Zotero 需开着，并在 Settings → Advanced 中允许其他程序连接。这样写入走本地 API，BBT 能看到新条目并重导。一次一篇，避免触发限流。
 
+## 两层存档
+
+Cloud 同步和 `bib/*.bib` 都不是整库备份。Cloud 会把误改和废纸篓一并同步；Better BibTeX 的 `.bib` 只有该集合的书目和 `file` 路径，没有子 note、高亮和 PDF 字节。`zotero_export` 单次最多 100 条，也不当作整库存档。
+
+```mermaid
+flowchart TB
+  subgraph everyBatch [每次回灌]
+    Preview["save_to_library false 预览"] --> CopyBib["复制当前集合 bib 到 ingest-archive"]
+    CopyBib --> Save["按标识符写入子集合"]
+    Save --> Log["记下 itemKey 与 created 或 linked"]
+  end
+  subgraph rare [换机、升级、首次让 Agent 写库之前]
+    Quit["退出 Zotero"] --> DataDir["复制整个数据目录"]
+  end
+```
+
+### 整库存档
+
+Zotero 开着时复制 `zotero.sqlite` 会得到损坏的库。Agent 不复制数据目录，也不安排自动复制定时任务。由人在 Zotero 完全退出后做：
+
+1. Settings → Advanced → Show Data Directory。已存储的 PDF 在该目录的 `storage/`（当前 `dea.bib` 的 `file` 指向 `D:\zotero-store\storage\`）。链接到目录外的 PDF 另拷那一个根目录。
+2. 退出 Zotero 后复制整个数据目录。副本放在两个 Git 仓库之外，并且不要放进正在同步这份库的网盘。目录名带日期。
+3. 第一次允许 Agent 写库之前做一次。以后在升级 Zotero 或 Better BibTeX 之前，以及按月留一份。`zotero.sqlite.bak` 只是上次正常退出留下的一代，不能代替这份副本。
+4. 恢复时退出 Zotero，用该副本换回数据目录。不用 Cloud 把旧库同步回来。
+
+### 每次回灌的集合快照
+
+Zotero 保持开着。写入前把目标集合当前的 Keep updated 文件复制为：
+
+`{项目}/literature/ingest-archive/{collection}-YYYYMMDD-HHMM.bib`
+
+例如 `D:/github/report-tech2026/literature/ingest-archive/dea-20261024-0919.bib`。BBT 写完后，再复制一份同一次批次、文件名带 `-after` 的 bib。两份是书目前后对照。PDF 与批注仍只在整库副本里。
+
+同目录写一份 `batch-YYYYMMDD-HHMM.json`，字段包括：qmd 绝对路径、小节标题、父集合名、子集合 key、每条的标识符、`itemKey`、动作 `created`（新建）或 `linked`（原已在库，只加入集合）。该目录放在科研项目里并加入 `.gitignore`。Agent 不提交 `.bib`，也不把快照放进工厂仓库。
+
 ## 每次回灌的范围
 
 qmd 会改，来源也不限于 arXiv，因此不写散文解析器，也不把名单抄进工厂。每次由你指定范围（某一小节，或整个相关文献节）。Agent 按当时文件重跑，并靠查重保持幂等。
@@ -62,7 +97,23 @@ Google Scholar 结果页、出版商站内搜索页，以及只有题名、没�
 
 用 `zotero_manage_collections` 按名称列出集合，核对父集合名称后再取子集合的 8 位 key。`save_to_library: true` 时把这个 key 传给 `zotero_import`。
 
-已在库中的条目：调用 `zotero_manage_collections` 的 `add_items`，使它属于该子集合。
+已在库中的条目：调用 `zotero_manage_collections` 的 `add_items`，使它属于该子集合。不改已有元数据，不追加子 note。
+
+## 保存前的闸门
+
+`resolve_delivery_target` 核对 target id 与 bib 路径。集合名用 `zotero_manage_collections` 列出后，父集合必须与用户说的一致（DEA 名单是 `agri-tech` 下的 `dea`）。对不上就停止。
+
+先对每一条调用 `zotero_import`，`save_to_library: false` 且 `check_duplicates: true`。在对话里列出将新建的、将只加入集合的、以及标识符对不上的条目。出现下列任一情况时不保存：
+
+- `duplicateScan.complete` 为 false
+- 父集合名称与用户指定的不一致
+- 没有 DOI、arXiv id 或 ISBN
+
+预览通过后，先写本节上面的集合 bib 快照和 batch json，再一条一条保存。动作为 `created` 的条目才加短子 note 和标签 `ingest:research-design`。动作为 `linked` 的条目只 `add_items`。
+
+## 回退
+
+回退只根据当次 `batch-*.json`。`created` 用 `zotero_trash_items` 放进废纸篓，可在 Zotero 里还原。`linked` 只用 `zotero_manage_collections` 的 `remove_items` 移出该子集合。不调用 `zotero_delete_items`。
 
 ## 查重
 
@@ -95,10 +146,11 @@ search_bib(query="...", bib_path="D:/github/report-tech2026/bib/dea.bib")
 
 在科研项目的对话里：
 
-> 把 `paper/dea/research-design.qmd` 里 `### 零值与测量缺洞` 的文献回灌到 Zotero 子集合 dea（父集合 agri-tech）。跳过「检索到但本轮不列入阅读」。先查重；没有 DOI 或 arXiv id 的先核对再问我。不要改 qmd，不要改 bib。
+> 把 `paper/dea/research-design.qmd` 里 `### 零值与测量缺洞` 的文献回灌到 Zotero 子集合 dea（父集合 agri-tech）。跳过「检索到但本轮不列入阅读」。先预览再写入；写入前把 `bib/dea.bib` 复制到 `literature/ingest-archive/`，并写 batch json。没有 DOI 或 arXiv id 的先核对再问我。不要改 qmd，不要改 bib，不要删除条目，不要复制 Zotero 数据目录。
 
 ## 相关页面
 
 - [工作流总览](overview.qmd)
 - [工厂递送路由](factory-delivery.qmd)
+- [风险与运维](risks-and-ops.qmd)
 - [Agent 双写与 note 同步](../faq/agent-dual-write.qmd)
